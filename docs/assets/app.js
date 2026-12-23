@@ -1,0 +1,1806 @@
+/* ============================================================================
+   Vocalis — free, unlimited text to speech
+   Frontend app: three speech engines + waveform player + history + server setup
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  /* ------------------------------------------------------------------ Config */
+  const CONFIG = Object.assign({ apiBase: '', apiKey: '' }, window.VOCALIS_CONFIG || {});
+  const NEURAL_CDN = 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1';
+  const NEURAL_MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX';
+  const MAX_CHARS = 5000;
+  const NEURAL_CHUNK = 320;
+  const PEAK_BUCKETS = 480;
+  const HISTORY_LIMIT = 6;
+
+  const ENGINE_LABEL = { cloud: 'Cloud server', neural: 'In-browser AI', device: 'Device voices' };
+  const MOD_KEY = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '') ? '⌘' : 'Ctrl';
+
+  const SAMPLE_TEXTS = [
+    "Hey there! Welcome to Vocalis — the free text to speech studio that never asks for a credit card. Type anything you like, pick one of the neural voices, and press Generate. In just a moment your words come alive: natural, clear, and ready to download as a WAV file.",
+    "The lighthouse keeper had not spoken to another soul in eleven days. Still, every evening at dusk, he climbed the spiral stairs, polished the great lens and lit the lamp — because somewhere out on the dark water, someone might be looking for home.",
+    "Here is a fun fact: the human voice can produce a sound that is barely a whisper, and seconds later a shout heard across a stadium. Now your words can do the same. Write a script, paste an article or compose a poem — then sit back and listen.",
+  ];
+
+  const TOP_VOICES = new Set(['af_heart', 'af_bella', 'bf_emma', 'af_nicole']);
+  const VOICE_LABELS = { af_heart: 'Heart', af_bella: 'Bella', bf_emma: 'Emma' };
+
+  /* English voices bundled with kokoro-js (in-browser engine) */
+  const NEURAL_IDS = [
+    'af_heart', 'af_bella', 'af_nicole', 'af_aoede', 'af_kore', 'af_sarah', 'af_nova', 'af_sky',
+    'af_alloy', 'af_jessica', 'af_river',
+    'am_michael', 'am_fenrir', 'am_puck', 'am_onyx', 'am_echo', 'am_eric', 'am_liam', 'am_adam', 'am_santa',
+    'bf_emma', 'bf_isabella', 'bf_alice', 'bf_lily',
+    'bm_george', 'bm_fable', 'bm_lewis', 'bm_daniel',
+  ];
+
+  const ICON_PLAY_SM = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.52.85l11-6.8a1 1 0 0 0 0-1.7l-11-6.8A1 1 0 0 0 8 5.2Z"/></svg>';
+  const ICON_PAUSE_SM = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4.2" height="15" rx="1.4"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4"/></svg>';
+  const ICON_DOWNLOAD_SM = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>';
+  const ICON_CHECK = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+
+  /* ------------------------------------------------------------------ Helpers */
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  function abortError() {
+    try { return new DOMException('Aborted', 'AbortError'); }
+    catch (e) { const err = new Error('Aborted'); err.name = 'AbortError'; return err; }
+  }
+  function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+  function hashHue(key) { let h = 7; for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 360; return (h + 360) % 360; }
+  function initialsOf(name) {
+    const clean = String(name || '').replace(/[^A-Za-z0-9\u00C0-\uFFFF]/g, '');
+    return (clean.slice(0, 2) || 'V').toUpperCase();
+  }
+  function setAvatar(node, key, name) {
+    node.style.setProperty('--h', String(hashHue(String(key || name || 'voice'))));
+    node.textContent = initialsOf(name);
+  }
+  function fmtTime(sec) {
+    sec = Math.max(0, Math.floor(Number(sec) || 0));
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    const ss = String(s).padStart(2, '0');
+    return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+  }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function setRangeFill(input, pct) { input.style.setProperty('--fill', clamp(pct, 0, 100) + '%'); }
+
+  const store = {
+    get(key, fallback) { try { const v = localStorage.getItem(key); return v === null ? fallback : v; } catch (e) { return fallback; } },
+    set(key, val) { try { localStorage.setItem(key, val); } catch (e) { /* private mode */ } },
+    remove(key) { try { localStorage.removeItem(key); } catch (e) { /* ignore */ } },
+  };
+
+  function makeVoice(id, langCode, langName, flag) {
+    const part = id.indexOf('_') >= 0 ? id.split('_')[1] : id;
+    return {
+      id,
+      name: VOICE_LABELS[id] || cap(part),
+      gender: id.charAt(1) === 'f' ? 'female' : 'male',
+      language: langCode,
+      language_name: langName,
+      flag,
+      top: TOP_VOICES.has(id),
+      kind: 'kokoro',
+    };
+  }
+  const NEURAL_VOICES = NEURAL_IDS.map((id) =>
+    id.charAt(0) === 'a'
+      ? makeVoice(id, 'en-us', 'English (US)', '🇺🇸')
+      : makeVoice(id, 'en-gb', 'English (UK)', '🇬🇧')
+  );
+
+  /* ------------------------------------------------------------------ DOM refs */
+  const el = {
+    statusPill: $('#status-pill'), statusText: $('#status-text'),
+    textarea: $('#text'), charCount: $('#char-count'), counter: $('.counter'),
+    btnSample: $('#btn-sample'), btnClear: $('#btn-clear'),
+    engineButtons: $('#engine-buttons'), cloudBadge: $('#cloud-badge'),
+    voiceBtn: $('#voice-button'), voiceAvatar: $('#voice-avatar'), voiceName: $('#voice-name'), voiceSub: $('#voice-sub'), voicePop: $('#voice-pop'),
+    speed: $('#speed'), speedValue: $('#speed-value'), pitchControl: $('#pitch-control'), pitch: $('#pitch'), pitchValue: $('#pitch-value'),
+    generate: $('#btn-generate'), genIdle: $('#btn-generate .gen-idle'), genBusy: $('#btn-generate .gen-busy'), genBusyText: $('#gen-busy-text'),
+    cancel: $('#btn-cancel'), hint: $('#gen-hint'),
+    alert: $('#alert'), alertText: $('#alert-text'),
+    playerCard: $('#player-card'), playerAvatar: $('#player-avatar'), playerVoice: $('#player-voice'), playerMeta: $('#player-meta'), download: $('#btn-download'),
+    waveWrap: $('#wave-wrap'), waveCanvas: $('#wave'), playBtn: $('#btn-play'), iconPlay: $('#icon-play'), iconPause: $('#icon-pause'),
+    timeCurrent: $('#time-current'), seek: $('#seek'), timeTotal: $('#time-total'),
+    recent: $('#recent'), recentList: $('#recent-list'), clearRecent: $('#btn-clear-recent'),
+    dialog: $('#server-dialog'), serverForm: $('#server-form'), serverUrl: $('#server-url'), serverKey: $('#server-key'), serverResult: $('#server-result'),
+    btnServerX: $('#btn-server-x'), btnServerClose: $('#btn-server-close'), btnServerClear: $('#btn-server-clear'), btnServerSave: $('#btn-server-save'),
+    toast: $('#toast'), audio: $('#audio'), footerApi: $('#footer-api'),
+  };
+  const audio = el.audio;
+
+  /* ------------------------------------------------------------------ State */
+  function normalizeLoose(raw) {
+    let s = String(raw || '').trim();
+    if (!s) return '';
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(s)) {
+      const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(s);
+      s = (local ? 'http://' : 'https://') + s;
+    }
+    return s.replace(/\/+$/, '');
+  }
+
+  function loadServerSettings() {
+    const def = { base: normalizeLoose(CONFIG.apiBase), key: String(CONFIG.apiKey || '').trim() };
+    try {
+      const raw = store.get('vocalis.server', '');
+      if (raw) {
+        const o = JSON.parse(raw);
+        if (o && typeof o.base === 'string') return { base: normalizeLoose(o.base), key: String(o.key || '') };
+      }
+    } catch (e) { /* ignore corrupt value */ }
+    return def;
+  }
+
+  const savedSpeed = parseFloat(store.get('vocalis.speed', '1'));
+  const savedPitch = parseFloat(store.get('vocalis.pitch', '1'));
+
+  const state = {
+    engine: 'neural',
+    server: loadServerSettings(),
+    serverStatus: 'checking',      // unconfigured | checking | loading | online | offline
+    serverInfo: null,
+    voices: { cloud: [], neural: NEURAL_VOICES, device: [] },
+    voice: {
+      cloud: store.get('vocalis.voice.cloud', 'af_heart'),
+      neural: store.get('vocalis.voice.neural', 'af_heart'),
+      device: store.get('vocalis.voice.device', ''),
+    },
+    speed: clamp(Number.isFinite(savedSpeed) ? savedSpeed : 1, 0.5, 2),
+    pitch: clamp(Number.isFinite(savedPitch) ? savedPitch : 1, 0, 2),
+    busy: false,
+    userChoseEngine: false,
+    abort: null,
+    history: [],
+    sampleIdx: 0,
+    neuralProgressCb: null,
+  };
+
+  let pollTimer = 0;
+  let toastTimer = 0;
+
+  /* ------------------------------------------------------------------ Small UI feedback */
+  function showToast(msg, ms) {
+    el.toast.textContent = msg;
+    el.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.toast.classList.remove('show'), ms || 3400);
+  }
+  function showAlert(msg) { el.alertText.textContent = msg; el.alert.hidden = false; }
+  function hideAlert() { el.alert.hidden = true; }
+
+  /* ============================================================================
+     CLOUD SERVER CONNECTIVITY
+     ========================================================================== */
+  function authHeaders() { return state.server.key ? { 'X-API-Key': state.server.key } : {}; }
+  function isCloudReachable() {
+    return !!state.server.base && ['online', 'loading', 'checking'].indexOf(state.serverStatus) >= 0;
+  }
+  function resetPolling() { clearTimeout(pollTimer); pollTimer = 0; }
+
+  async function fetchHealth(timeoutMs, outerSignal) {
+    timeoutMs = timeoutMs || 7000;
+    if (!state.server.base) return { status: 'unconfigured' };
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    const onOuter = () => ctrl.abort();
+    if (outerSignal) {
+      if (outerSignal.aborted) ctrl.abort();
+      else outerSignal.addEventListener('abort', onOuter, { once: true });
+    }
+    try {
+      const res = await fetch(state.server.base + '/health', {
+        signal: ctrl.signal, cache: 'no-store', headers: Object.assign({ Accept: 'application/json' }, authHeaders()),
+      });
+      let data = null;
+      try { data = await res.json(); } catch (e) { /* not JSON */ }
+      if (res.ok && data && (data.ready === true || data.status === 'ready')) return { status: 'online', data };
+      if (data && data.status === 'loading') return { status: 'loading', data };
+      if (res.status === 502 || res.status === 503 || res.status === 504) return { status: 'loading', http: res.status };
+      if (res.status === 401 || res.status === 403) return { status: 'offline', error: 'auth' };
+      return { status: 'offline', http: res.status };
+    } catch (err) {
+      if (outerSignal && outerSignal.aborted) return { status: 'aborted' };
+      return { status: 'unreachable', error: err && err.name === 'AbortError' ? 'timeout' : 'network' };
+    } finally {
+      clearTimeout(timer);
+      if (outerSignal) outerSignal.removeEventListener('abort', onOuter);
+    }
+  }
+
+  const STATUS_TEXT = {
+    unconfigured: 'Connect cloud server',
+    checking: 'Checking cloud server…',
+    loading: 'Cloud server waking…',
+    online: 'Cloud server online',
+    offline: 'Cloud server offline',
+  };
+  const STATUS_DATA = { unconfigured: 'idle', checking: 'loading', loading: 'loading', online: 'online', offline: 'offline' };
+
+  function setServerStatus(status, data) {
+    state.serverStatus = status;
+    if (data) state.serverInfo = data;
+    el.statusPill.dataset.state = STATUS_DATA[status] || 'idle';
+    el.statusText.textContent = STATUS_TEXT[status] || 'Cloud server';
+    el.statusPill.title = status === 'online' && state.serverInfo
+      ? `Cloud server online (${state.serverInfo.model_name || 'Kokoro'} · ${state.serverInfo.voice_count || '?'} voices) — click to configure`
+      : 'Cloud server settings — click to configure';
+    el.footerApi.hidden = !state.server.base;
+    if (state.server.base) el.footerApi.href = state.server.base + '/docs';
+    updateEngineUI();
+  }
+
+  function onServerOnline(data) {
+    const wasOnline = state.serverStatus === 'online';
+    resetPolling();
+    setServerStatus('online', data);
+    loadCloudVoices();
+    const pref = store.get('vocalis.engine', '');
+    if (!wasOnline && !state.busy && !state.userChoseEngine && state.engine !== 'cloud' && (pref === 'cloud' || pref === '')) {
+      if (selectEngine('cloud', { user: false })) showToast('Cloud server is online — switched to the cloud engine.');
+    } else {
+      updateEngineUI();
+    }
+  }
+
+  function startWakePolling(interval, maxMs) {
+    if (pollTimer || !state.server.base) return;
+    const expected = state.server.base;
+    const endAt = Date.now() + (maxMs || 160000);
+    const run = async () => {
+      pollTimer = 0;
+      if (Date.now() > endAt || state.server.base !== expected || state.serverStatus === 'online') return;
+      const h = await fetchHealth(6500);
+      if (state.server.base !== expected) return;
+      if (h.status === 'online') { onServerOnline(h.data); return; }
+      if (h.status === 'offline') { setServerStatus('offline'); return; }
+      if (h.status === 'loading') setServerStatus('loading');
+      if (Date.now() < endAt) pollTimer = setTimeout(run, interval);
+      else if (state.serverStatus === 'loading') setServerStatus('offline');
+    };
+    pollTimer = setTimeout(run, interval);
+  }
+
+  async function loadCloudVoices() {
+    if (!state.server.base || state.voices.cloud.length) return;
+    const expected = state.server.base;
+    try {
+      const res = await fetch(state.server.base + '/api/voices', { cache: 'no-store', headers: { Accept: 'application/json' } });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (state.server.base !== expected) return;
+      if (data && Array.isArray(data.voices) && data.voices.length) {
+        state.voices.cloud = data.voices;
+        if (state.engine === 'cloud') {
+          ensureVoice();
+          renderVoiceButton();
+          if (!el.voicePop.hidden) renderVoicePopover();
+        }
+      }
+    } catch (e) { /* voices will be fetched again on next probe */ }
+  }
+
+  /* Wait until a sleeping server is ready. Throws on hard failure. */
+  async function waitForServer(onProgress, signal) {
+    const started = Date.now();
+    while (true) {
+      if (signal && signal.aborted) throw abortError();
+      const elapsed = (Date.now() - started) / 1000;
+      if (onProgress) onProgress(`Waking the cloud server… ${Math.floor(elapsed)}s`, Math.min(92, 8 + elapsed * 1.5));
+      const h = await fetchHealth(6500, signal);
+      if (signal && signal.aborted) throw abortError();
+      if (h.status === 'online') { onServerOnline(h.data); return; }
+      if (h.status === 'loading') {
+        setServerStatus('loading');
+      } else if (h.status === 'offline') {
+        setServerStatus('offline');
+        if (h.error === 'auth') throw new Error('The cloud server rejected the API key. Open the server settings (top-right) and update the key.');
+        throw new Error('The cloud server is offline right now. Switch to “In-browser AI” or try again shortly.');
+      } else if (h.status === 'unreachable') {
+        // A sleeping host may not answer with CORS headers for a little while — keep trying briefly.
+        if (elapsed > 45) {
+          setServerStatus('offline');
+          throw new Error('Could not reach the cloud server. It may be offline — switch to “In-browser AI”, or check the server URL from the status pill.');
+        }
+      }
+      if (elapsed > 165) {
+        setServerStatus('offline');
+        throw new Error('The cloud server did not wake up in time. Please try again shortly, or switch to “In-browser AI”.');
+      }
+      await sleep(2500);
+    }
+  }
+
+  /* ============================================================================
+     ENGINES & VOICE PICKER
+     ========================================================================== */
+  const LANG_FLAGS = {
+    en: '🇺🇸', hi: '🇮🇳', es: '🇪🇸', fr: '🇫🇷', de: '🇩🇪', it: '🇮🇹', pt: '🇧🇷', ja: '🇯🇵', zh: '🇨🇳',
+    ar: '🇸🇦', ru: '🇷🇺', ko: '🇰🇷', nl: '🇳🇱', tr: '🇹🇷', pl: '🇵🇱', id: '🇮🇩', vi: '🇻🇳', th: '🇹🇭', uk: '🇺🇦',
+    sv: '🇸🇪', da: '🇩🇰', fi: '🇫🇮', nb: '🇳🇴', no: '🇳🇴', cs: '🇨🇿', el: '🇬🇷', he: '🇮🇱', ro: '🇷🇴', hu: '🇭🇺',
+    sk: '🇸🇰', bg: '🇧🇬', hr: '🇭🇷', ca: '🇪🇸', bn: '🇧🇩', ta: '🇮🇳', te: '🇮🇳', mr: '🇮🇳', gu: '🇮🇳', kn: '🇮🇳',
+    ml: '🇮🇳', pa: '🇮🇳', ur: '🇵🇰', fa: '🇮🇷', sw: '🇰🇪', ms: '🇲🇾', fil: '🇵🇭', tl: '🇵🇭',
+  };
+  function flagForLang(lang) {
+    const tag = String(lang || '').replace('_', '-');
+    const base = (tag.split('-')[0] || '').toLowerCase();
+    const region = (tag.split('-')[1] || '').toUpperCase();
+    if (base === 'en') return ({ GB: '🇬🇧', AU: '🇦🇺', IN: '🇮🇳', CA: '🇨🇦', NZ: '🇳🇿', ZA: '🇿🇦', IE: '🇮🇪' })[region] || '🇺🇸';
+    if (base === 'pt') return region === 'PT' ? '🇵🇹' : '🇧🇷';
+    if (base === 'es') return region === 'MX' ? '🇲🇽' : (region === 'AR' ? '🇦🇷' : '🇪🇸');
+    if (base === 'fr') return region === 'CA' ? '🇨🇦' : '🇫🇷';
+    if (base === 'zh') return region === 'TW' ? '🇹🇼' : '🇨🇳';
+    return LANG_FLAGS[base] || '🌐';
+  }
+  let intlDisplayNames = null;
+  function languageDisplayName(lang) {
+    const tag = String(lang || '').replace('_', '-');
+    try {
+      if (!intlDisplayNames && typeof Intl !== 'undefined' && Intl.DisplayNames) {
+        intlDisplayNames = new Intl.DisplayNames(['en'], { type: 'language' });
+      }
+      if (intlDisplayNames) {
+        const n = intlDisplayNames.of(tag);
+        if (n && n.toLowerCase() !== tag.toLowerCase()) return n.replace(/\b\w/g, (c) => c.toUpperCase());
+      }
+    } catch (e) { /* fall through */ }
+    return tag || 'Unknown';
+  }
+
+  function refreshDeviceVoices() {
+    if (!('speechSynthesis' in window)) { state.voices.device = []; return; }
+    let raw = [];
+    try { raw = speechSynthesis.getVoices() || []; } catch (e) { raw = []; }
+    const seen = new Set();
+    const list = [];
+    raw.forEach((v) => {
+      const id = v.voiceURI || (v.name + '|' + v.lang);
+      if (!id || seen.has(id)) return;
+      seen.add(id);
+      const lang = v.lang || 'en-US';
+      list.push({
+        id, raw: v, name: v.name || 'System voice', language: lang, language_name: languageDisplayName(lang),
+        flag: flagForLang(lang), gender: 'system', kind: 'device', top: false,
+      });
+    });
+    list.sort((a, b) => a.language_name.localeCompare(b.language_name) || a.name.localeCompare(b.name));
+    state.voices.device = list;
+    if (state.engine === 'device') {
+      ensureVoice();
+      renderVoiceButton();
+      if (!el.voicePop.hidden) renderVoicePopover();
+    }
+  }
+
+  function pickDefaultDeviceVoice(list) {
+    const score = (v) => {
+      let s = 0;
+      const n = v.name.toLowerCase();
+      if (/natural|neural|online/.test(n)) s += 4;
+      if (/google/.test(n)) s += 3;
+      if (/^en/i.test(v.language)) s += 2;
+      if (v.raw && v.raw.default) s += 1;
+      if (v.raw && v.raw.localService === false) s += 1;
+      return s;
+    };
+    return list.slice().sort((a, b) => score(b) - score(a))[0];
+  }
+
+  function getEngineVoices(engine) { return state.voices[engine] || []; }
+
+  function currentVoice() {
+    const list = getEngineVoices(state.engine);
+    const id = state.voice[state.engine];
+    return list.find((v) => v.id === id) || list[0] || null;
+  }
+
+  function ensureVoice() {
+    const engine = state.engine;
+    const list = getEngineVoices(engine);
+    const cur = state.voice[engine];
+    if (cur && list.some((v) => v.id === cur)) return;
+    if (!list.length) return;
+    const pick = engine === 'device' ? pickDefaultDeviceVoice(list) : (list.find((v) => v.id === 'af_heart') || list[0]);
+    if (!pick) return;
+    state.voice[engine] = pick.id;
+    store.set('vocalis.voice.' + engine, pick.id);
+  }
+
+  function selectEngine(engine, opts) {
+    opts = opts || {};
+    const user = opts.user !== false;
+    if (['cloud', 'neural', 'device'].indexOf(engine) < 0) engine = 'neural';
+    if (engine === 'cloud' && !isCloudReachable()) {
+      if (user) {
+        showToast(state.server.base ? 'Cloud server is unreachable — check its URL in the settings.' : 'No cloud server yet — add one to unlock remote voices.');
+        openServerDialog();
+      }
+      return false;
+    }
+    if (engine === 'neural' && !window.WebAssembly) {
+      if (user) showToast('This browser can’t run the in-browser AI engine (WebAssembly is missing). Try Device voices or the cloud server.');
+      return false;
+    }
+    if (engine === 'device' && !('speechSynthesis' in window)) {
+      if (user) showToast('This browser doesn’t support device speech synthesis. Try In-browser AI instead.');
+      return false;
+    }
+    state.engine = engine;
+    if (user) { state.userChoseEngine = true; store.set('vocalis.engine', engine); }
+    ensureVoice();
+    renderVoiceButton();
+    updateEngineUI();
+    updateHint();
+    if (!el.voicePop.hidden) renderVoicePopover();
+    return true;
+  }
+
+  function updateEngineUI() {
+    $$('.seg', el.engineButtons).forEach((btn) => {
+      const on = btn.dataset.engine === state.engine;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    const cloudOk = isCloudReachable();
+    const cloudBtn = el.engineButtons.querySelector('[data-engine="cloud"]');
+    if (cloudBtn) cloudBtn.classList.toggle('offline', !cloudOk);
+    let badge = '';
+    if (state.serverStatus === 'loading' || state.serverStatus === 'checking') badge = cloudOk ? 'waking' : '';
+    if (state.serverStatus === 'offline' || state.serverStatus === 'unconfigured') badge = 'offline';
+    el.cloudBadge.hidden = !badge;
+    el.cloudBadge.textContent = badge;
+    el.pitchControl.hidden = state.engine !== 'device';
+  }
+
+  const ENGINE_HINT = {
+    cloud: () => `Runs on the Vocalis cloud server — ${state.voices.cloud.length || 41} neural voices, no load on your device.`,
+    neural: () => 'Runs entirely in your browser — the first generation downloads the ~90 MB model once.',
+    device: () => 'Uses your device’s built-in voices — instant, private and works offline.',
+  };
+  function updateHint() {
+    if (!el.hint) return;
+    const fn = ENGINE_HINT[state.engine];
+    el.hint.innerHTML = `${fn ? fn() : ''} <span class="kbd-tip">· <kbd>${MOD_KEY}</kbd> + <kbd>Enter</kbd></span>`;
+  }
+
+  function renderVoiceButton() {
+    const v = currentVoice();
+    if (!v) {
+      el.voiceAvatar.textContent = '··';
+      el.voiceAvatar.style.setProperty('--h', '265');
+      el.voiceAvatar.style.opacity = '0.55';
+      el.voiceName.textContent = state.engine === 'device' ? (el.voicePop && state.engine === 'device' ? 'System voices' : 'System voices') : 'No voices yet';
+      el.voiceSub.textContent = state.engine === 'device' ? 'No device voices detected' : (state.engine === 'cloud' ? 'Cloud server not connected' : 'Loading…');
+      return;
+    }
+    el.voiceAvatar.style.opacity = '1';
+    setAvatar(el.voiceAvatar, v.id, v.name);
+    el.voiceName.textContent = v.name;
+    el.voiceSub.textContent = v.kind === 'device'
+      ? `${v.language_name} · System voice`
+      : `${v.language_name} · ${v.gender === 'female' ? 'Female' : 'Male'}`;
+  }
+
+  function renderVoicePopover() {
+    const list = getEngineVoices(state.engine);
+    const selectedId = state.voice[state.engine];
+    el.voicePop.replaceChildren();
+
+    if (!list.length) {
+      const empty = document.createElement('div');
+      empty.className = 'voice-pop-empty';
+      if (state.engine === 'device') {
+        empty.innerHTML = '<b>No system voices found.</b><br>Your browser or operating system isn’t exposing any speech voices. Try “In-browser AI” instead.';
+      } else if (state.engine === 'cloud') {
+        empty.textContent = 'Voices haven’t loaded yet. Give it a second and open this list again.';
+      } else {
+        empty.textContent = 'No voices available.';
+      }
+      el.voicePop.append(empty);
+      return;
+    }
+
+    const groups = new Map();
+    list.forEach((v) => {
+      if (!groups.has(v.language)) groups.set(v.language, { flag: v.flag, name: v.language_name, items: [] });
+      groups.get(v.language).items.push(v);
+    });
+
+    const frag = document.createDocumentFragment();
+    groups.forEach((group) => {
+      const section = document.createElement('div');
+      section.className = 'voice-group';
+
+      const head = document.createElement('div');
+      head.className = 'voice-group-title';
+      const flagEl = document.createElement('span');
+      flagEl.textContent = group.flag || '🌐';
+      const nameEl = document.createElement('span');
+      nameEl.textContent = group.name;
+      const countEl = document.createElement('span');
+      countEl.textContent = `${group.items.length} voice${group.items.length === 1 ? '' : 's'}`;
+      countEl.style.cssText = 'margin-left:auto;letter-spacing:0;text-transform:none;font-weight:500;';
+      head.append(flagEl, nameEl, countEl);
+      section.append(head);
+
+      const grid = document.createElement('div');
+      grid.className = 'voice-grid';
+      group.items.forEach((v) => {
+        const selected = v.id === selectedId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'voice-item' + (selected ? ' selected' : '');
+        btn.setAttribute('role', 'option');
+        btn.setAttribute('aria-selected', selected ? 'true' : 'false');
+        btn.dataset.voiceId = v.id;
+
+        const av = document.createElement('span');
+        av.className = 'voice-avatar';
+        setAvatar(av, v.id, v.name);
+
+        const meta = document.createElement('span');
+        meta.className = 'vi-meta';
+        const nm = document.createElement('span');
+        nm.className = 'vi-name';
+        const nmText = document.createElement('span');
+        nmText.textContent = v.name;
+        nm.append(nmText);
+        if (v.top) {
+          const star = document.createElement('span');
+          star.className = 'vi-star';
+          star.textContent = '★ Top';
+          nm.append(star);
+        }
+        const sub = document.createElement('span');
+        sub.className = 'vi-sub';
+        sub.textContent = v.kind === 'device' ? 'System voice' : (v.gender === 'female' ? 'Female' : 'Male');
+        meta.append(nm, sub);
+
+        const check = document.createElement('span');
+        check.className = 'vi-check';
+        check.innerHTML = ICON_CHECK;
+
+        btn.append(av, meta, check);
+        btn.addEventListener('click', () => chooseVoice(v.id));
+        grid.append(btn);
+      });
+      section.append(grid);
+      frag.append(section);
+    });
+    el.voicePop.append(frag);
+  }
+
+  function toggleVoicePopover(force) {
+    const open = typeof force === 'boolean' ? force : el.voicePop.hidden;
+    if (open) {
+      if (state.engine === 'cloud' && !state.voices.cloud.length && state.server.base) loadCloudVoices();
+      renderVoicePopover();
+      el.voicePop.hidden = false;
+      el.voiceBtn.setAttribute('aria-expanded', 'true');
+      const sel = el.voicePop.querySelector('.voice-item.selected');
+      if (sel) el.voicePop.scrollTop = Math.max(0, sel.offsetTop - 90);
+    } else {
+      el.voicePop.hidden = true;
+      el.voiceBtn.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function chooseVoice(id) {
+    const engine = state.engine;
+    state.voice[engine] = id;
+    store.set('vocalis.voice.' + engine, id);
+    renderVoiceButton();
+    $$('.voice-item', el.voicePop).forEach((node) => {
+      const on = node.dataset.voiceId === id;
+      node.classList.toggle('selected', on);
+      node.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    toggleVoicePopover(false);
+    el.voiceBtn.focus();
+  }
+
+  /* ============================================================================
+     TEXTAREA, COUNTER & SLIDERS
+     ========================================================================== */
+  function updateCounter() {
+    const n = el.textarea.value.length;
+    el.charCount.textContent = n.toLocaleString('en-US');
+    el.counter.classList.toggle('warn', n > MAX_CHARS * 0.9);
+    el.counter.classList.toggle('max', n >= MAX_CHARS);
+  }
+  function saveDraft() { store.set('vocalis.text', el.textarea.value); }
+
+  function fmtSpeed(v) { return (Math.round(v * 100) / 100) + '×'; }
+  function syncSpeedUI() {
+    el.speed.value = String(state.speed);
+    el.speedValue.textContent = fmtSpeed(state.speed);
+    setRangeFill(el.speed, ((state.speed - 0.5) / 1.5) * 100);
+  }
+  function syncPitchUI() {
+    el.pitch.value = String(state.pitch);
+    el.pitchValue.textContent = state.pitch.toFixed(1);
+    setRangeFill(el.pitch, (state.pitch / 2) * 100);
+  }
+
+  /* ============================================================================
+     GENERATION — shared busy state, cloud engine, in-browser AI engine
+     ========================================================================== */
+  let lastBusyLabel = '';
+  let lastBusyPct = -1;
+
+  function setBusy(busy, label, pct) {
+    if (busy) {
+      state.busy = true;
+      el.generate.disabled = true;
+      el.generate.classList.add('is-busy');
+      el.genIdle.hidden = true;
+      el.genBusy.hidden = false;
+      if (label != null && label !== lastBusyLabel) { el.genBusyText.textContent = label; lastBusyLabel = label; }
+      if (pct != null) {
+        const p = clamp(pct, 0, 100);
+        if (p === 100 || Math.abs(p - lastBusyPct) >= 0.5) { el.generate.style.setProperty('--p', p + '%'); lastBusyPct = p; }
+      }
+      el.cancel.hidden = false;
+      el.generate.setAttribute('aria-busy', 'true');
+    } else {
+      state.busy = false;
+      el.generate.disabled = false;
+      el.generate.classList.remove('is-busy');
+      el.genIdle.hidden = false;
+      el.genBusy.hidden = true;
+      el.cancel.hidden = true;
+      el.generate.style.setProperty('--p', '0%');
+      el.generate.setAttribute('aria-busy', 'false');
+      lastBusyLabel = '';
+      lastBusyPct = -1;
+    }
+  }
+
+  /* ---------------------------------------------------------------- Cloud engine */
+  async function generateCloud(text, voice, speed, opts) {
+    const signal = opts.signal;
+    const onProgress = opts.onProgress;
+    if (!state.server.base) {
+      throw new Error('No cloud server is connected yet. Click the status pill in the top-right corner to add one, or switch to “In-browser AI”.');
+    }
+    let woke = false;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (signal.aborted) throw abortError();
+      onProgress(woke ? 'Generating on the cloud server…' : 'Contacting the cloud server…', woke ? 24 : 8);
+
+      let res;
+      try {
+        res = await fetch(state.server.base + '/api/tts', {
+          method: 'POST',
+          signal,
+          headers: Object.assign({ 'Content-Type': 'application/json', Accept: 'audio/wav' }, authHeaders()),
+          body: JSON.stringify({ text, voice: voice.id, speed }),
+        });
+      } catch (err) {
+        if ((err && err.name === 'AbortError') || signal.aborted) throw abortError();
+        // Network error — the server may simply be asleep. Wait for it once, then retry.
+        if (!woke) {
+          if (state.serverStatus !== 'loading') setServerStatus('loading');
+          await waitForServer(onProgress, signal);
+          woke = true;
+          continue;
+        }
+        setServerStatus('offline');
+        throw new Error('Could not reach the cloud server. It may be offline — switch to “In-browser AI”, or check the server URL from the status pill.');
+      }
+
+      if (res.ok) {
+        const blob = await res.blob();
+        if (!blob.size) throw new Error('The cloud server returned an empty audio file.');
+        const dur = parseFloat(res.headers.get('X-Duration-Seconds') || '0') || null;
+        if (state.serverStatus !== 'online') setServerStatus('online');
+        return { blob, duration: dur };
+      }
+
+      let detail = '';
+      try {
+        const j = await res.json();
+        if (j && typeof j.detail === 'string') detail = j.detail;
+      } catch (e) { /* not JSON */ }
+
+      if (res.status === 502 || res.status === 503 || res.status === 504) {
+        setServerStatus('loading');
+        if (attempt < 3) {
+          await waitForServer(onProgress, signal);
+          woke = true;
+          continue;
+        }
+        throw new Error('The cloud server is still starting up. Please try again in a moment, or switch to “In-browser AI”.');
+      }
+      if (res.status === 401 || res.status === 403) {
+        setServerStatus('offline');
+        throw new Error('The cloud server rejected the API key. Open the server settings (top-right) and check the key.');
+      }
+      if (res.status === 422) throw new Error(detail || 'The cloud server could not process that request.');
+      throw new Error(detail ? `Cloud server error: ${detail}` : `The cloud server returned an error (HTTP ${res.status}).`);
+    }
+    throw new Error('The cloud server is not responding. Please try again shortly.');
+  }
+
+  /* ---------------------------------------------------------------- In-browser AI engine (kokoro-js) */
+  let neuralTTS = null;
+  let neuralLoadPromise = null;
+
+  function emitNeural(label, pct) {
+    const cb = state.neuralProgressCb;
+    if (cb && state.busy) cb(label, pct);
+  }
+
+  async function getNeuralTTS(onProgress) {
+    state.neuralProgressCb = onProgress;
+    if (neuralTTS) return neuralTTS;
+    if (!neuralLoadPromise) {
+      neuralLoadPromise = (async () => {
+        emitNeural('Loading the Kokoro AI engine…', 3);
+        const lib = await import(NEURAL_CDN);
+        emitNeural('Downloading the voice model (one-time)…', 6);
+        const files = new Map();
+        const tts = await lib.KokoroTTS.from_pretrained(NEURAL_MODEL, {
+          dtype: 'q8',
+          device: 'wasm',
+          progress_callback: (p) => {
+            if (!p) return;
+            if (p.status === 'progress' && p.total) {
+              files.set(p.file || 'model', { loaded: p.loaded || 0, total: p.total });
+              let loaded = 0, total = 0;
+              files.forEach((f) => { loaded += f.loaded; total += f.total; });
+              // Keep small metadata files from flashing "100%" before the real
+              // model download (tens of MB) has even begun.
+              const denom = Math.max(total, 64 * 1024 * 1024);
+              const frac = total ? Math.min(0.99, loaded / denom) : 0;
+              emitNeural(`Downloading the voice model… ${Math.round(frac * 100)}%`, 6 + frac * 58);
+            } else if (p.status === 'ready') {
+              emitNeural('Preparing the voice model…', 66);
+            }
+          },
+        });
+        neuralTTS = tts;
+        return tts;
+      })().catch((err) => {
+        neuralLoadPromise = null;
+        throw err;
+      });
+    }
+    return neuralLoadPromise;
+  }
+
+  /* Split long text into sentence-aligned pieces small enough for one Kokoro pass. */
+  function splitForNeural(text, maxLen) {
+    const normalized = String(text).replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').trim();
+    const raw = normalized.match(/[^.!?…\n]+[.!?…]*\s*|\n+/g) || [normalized];
+    const sentences = raw.map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const chunks = [];
+    let cur = '';
+    sentences.forEach((sentence) => {
+      let s = sentence;
+      while (s.length > maxLen) {
+        let cut = s.lastIndexOf(', ', maxLen);
+        if (cut < maxLen * 0.4) cut = s.lastIndexOf(' ', maxLen);
+        if (cut < maxLen * 0.4) cut = maxLen;
+        const head = s.slice(0, cut).trim();
+        if (head) {
+          if (cur) { chunks.push(cur); cur = ''; }
+          chunks.push(head);
+        }
+        s = s.slice(cut).trim();
+      }
+      if (!s) return;
+      if (cur && (cur + ' ' + s).length > maxLen) { chunks.push(cur); cur = s; }
+      else cur = cur ? cur + ' ' + s : s;
+    });
+    if (cur) chunks.push(cur);
+    return chunks;
+  }
+
+  function encodeWav(samples, sampleRate, gain) {
+    gain = gain || 1;
+    const buffer = new ArrayBuffer(44 + samples.length * 2);
+    const view = new DataView(buffer);
+    const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + samples.length * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, samples.length * 2, true);
+    let off = 44;
+    for (let i = 0; i < samples.length; i++, off += 2) {
+      const s = Math.max(-1, Math.min(1, samples[i] * gain));
+      view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    }
+    return new Blob([buffer], { type: 'audio/wav' });
+  }
+
+  async function generateNeural(text, voice, speed, opts) {
+    const signal = opts.signal;
+    const onProgress = opts.onProgress;
+    if (!window.WebAssembly) throw new Error('Your browser does not support WebAssembly, which the in-browser engine needs. Try “Device voices” or connect a cloud server.');
+    const report = (label, pct) => { if (!signal.aborted) onProgress(label, pct); };
+
+    const tts = await getNeuralTTS(report);
+    if (signal.aborted) throw abortError();
+
+    const chunks = splitForNeural(text, NEURAL_CHUNK);
+    if (!chunks.length) throw new Error('There was nothing to synthesize in that text.');
+
+    const parts = [];
+    let sampleRate = 24000;
+    for (let i = 0; i < chunks.length; i++) {
+      if (signal.aborted) throw abortError();
+      report(`Synthesizing speech · part ${i + 1} of ${chunks.length}`, 68 + (i / chunks.length) * 27);
+      const result = await tts.generate(chunks[i], { voice: voice.id, speed });
+      if (signal.aborted) throw abortError();
+      const data = result && result.audio;
+      if (!data || !data.length) continue;
+      sampleRate = result.sampling_rate || sampleRate;
+      parts.push(data);
+      report(`Synthesizing speech · part ${i + 1} of ${chunks.length}`, 68 + ((i + 1) / chunks.length) * 27);
+    }
+    if (!parts.length) throw new Error('The model did not produce any audio for that text. Try different wording.');
+
+    report('Finishing the audio file…', 97);
+    let totalLen = 0;
+    parts.forEach((p) => { totalLen += p.length; });
+    const merged = new Float32Array(totalLen);
+    let offset = 0;
+    parts.forEach((p) => { merged.set(p, offset); offset += p.length; });
+
+    let peak = 0;
+    for (let i = 0; i < merged.length; i++) { const a = Math.abs(merged[i]); if (a > peak) peak = a; }
+    const gain = peak > 1e-4 ? 0.95 / peak : 1;
+    const blob = encodeWav(merged, sampleRate, gain);
+    return { blob, duration: merged.length / sampleRate };
+  }
+
+  function friendlyError(err, engine) {
+    const msg = (err && err.message) ? err.message : String(err);
+    if (/dynamically imported|importing a module|failed to fetch|networkerror|load failed|importing/i.test(msg) && engine === 'neural') {
+      return 'Could not load the in-browser AI engine. Check your internet connection (the model is fetched once from Hugging Face), or switch to “Cloud server” / “Device voices”.';
+    }
+    if (/out of memory|allocation failed|array buffer/i.test(msg)) {
+      return 'Your browser ran out of memory while running the AI model. Close some other tabs, or switch to “Cloud server” / “Device voices”.';
+    }
+    return msg.length > 420 ? msg.slice(0, 420) + '…' : msg;
+  }
+
+  /* ---------------------------------------------------------------- Generate / cancel */
+
+  async function onGenerate() {
+    if (state.busy) return;
+    hideAlert();
+    const text = el.textarea.value.trim();
+    if (!text) {
+      showAlert('Write or paste some text first — then press Generate speech.');
+      el.textarea.focus();
+      return;
+    }
+    if (text.length > MAX_CHARS) {
+      showAlert(`That text is ${text.length.toLocaleString('en-US')} characters — the limit is ${MAX_CHARS.toLocaleString('en-US')} per generation.`);
+      return;
+    }
+
+    const engine = state.engine;
+    if (engine === 'device') { speakWithDevice(text); return; }
+
+    const voice = currentVoice();
+    if (!voice) {
+      showAlert(engine === 'cloud' ? 'No cloud voices are loaded yet. Check the server connection from the status pill.' : 'No voice is selected.');
+      return;
+    }
+    if (engine === 'cloud' && !state.server.base) {
+      showAlert('No cloud server is connected yet. Click the status pill in the top-right corner to add one, or switch to “In-browser AI”.');
+      return;
+    }
+
+    // Stop anything that is currently playing.
+    stopDeviceSpeech();
+    if (Player.mode === 'audio') audio.pause();
+    updateTransportUI();
+
+    const controller = new AbortController();
+    state.abort = controller;
+    const signal = controller.signal;
+    setBusy(true, engine === 'cloud' ? 'Contacting the cloud server…' : 'Loading the Kokoro AI engine…', 3);
+
+    const onProgress = (label, pct) => { if (!signal.aborted) setBusy(true, label, pct); };
+
+    try {
+      let result;
+      if (engine === 'cloud') result = await generateCloud(text, voice, state.speed, { signal, onProgress });
+      else result = await generateNeural(text, voice, state.speed, { signal, onProgress });
+      if (signal.aborted) return;
+
+      const item = {
+        id: uid(), engine, voice: publicVoice(voice), text, speed: state.speed, pitch: state.pitch,
+        blob: result.blob, url: '', duration: result.duration || 0, estimated: false, createdAt: Date.now(),
+      };
+      state.abort = null;
+      setBusy(false);
+      addToHistory(item);
+      await loadIntoPlayer(item);
+      playAudio();
+    } catch (err) {
+      if ((err && err.name === 'AbortError') || signal.aborted) return;
+      showAlert(friendlyError(err, engine));
+    } finally {
+      if (state.abort === controller) { state.abort = null; setBusy(false); }
+    }
+  }
+
+  function cancelGeneration() {
+    if (state.abort) { try { state.abort.abort(); } catch (e) { /* ignore */ } state.abort = null; }
+    setBusy(false);
+    showToast('Generation cancelled.');
+  }
+
+  function publicVoice(v) {
+    return { id: v.id, name: v.name, language_name: v.language_name, language: v.language, flag: v.flag, gender: v.gender, kind: v.kind };
+  }
+
+  /* ============================================================================
+     PLAYER — audio element, waveform, device speech, history
+     ========================================================================== */
+  const Player = { mode: null, item: null, peaks: null, duration: 0, rafId: 0, hover: -1 };
+  let deviceUtter = null;
+  let deviceState = 'idle'; // idle | speaking | paused
+  let deviceStartTs = 0, devicePausedAt = 0, devicePausedTotal = 0, deviceEst = 0;
+  let keepAliveTimer = 0;
+  let audioCtx = null;
+  let waveW = 0, waveH = 0, waveDpr = 1;
+  let seekDragging = false, waveDragging = false;
+  const wctx = el.waveCanvas.getContext('2d');
+
+  function deviceElapsed() {
+    if (deviceState === 'idle' || !deviceStartTs) return 0;
+    const now = performance.now();
+    const paused = devicePausedTotal + (deviceState === 'paused' ? now - devicePausedAt : 0);
+    return Math.max(0, (now - deviceStartTs - paused) / 1000);
+  }
+
+  function currentProgress() {
+    if (Player.mode === 'audio') {
+      const d = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (Player.duration || 0);
+      return d ? clamp((audio.currentTime || 0) / d, 0, 1) : 0;
+    }
+    if (Player.mode === 'device') {
+      if (deviceState === 'idle') return 0;
+      return clamp(deviceElapsed() / (deviceEst || 1), 0, 0.985);
+    }
+    return 0;
+  }
+
+  async function computePeaks(blob) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!audioCtx) audioCtx = new Ctx();
+    const arr = await blob.arrayBuffer();
+    const decoded = await audioCtx.decodeAudioData(arr.slice(0));
+    const ch = decoded.getChannelData(0);
+    const peaks = new Float32Array(PEAK_BUCKETS);
+    const step = Math.max(1, Math.floor(ch.length / PEAK_BUCKETS));
+    let maxPeak = 0;
+    for (let b = 0; b < PEAK_BUCKETS; b++) {
+      const start = b * step, end = Math.min(ch.length, start + step);
+      let m = 0;
+      for (let i = start; i < end; i += 2) { const v = Math.abs(ch[i]); if (v > m) m = v; }
+      peaks[b] = m;
+      if (m > maxPeak) maxPeak = m;
+    }
+    if (maxPeak > 0) for (let b = 0; b < PEAK_BUCKETS; b++) peaks[b] = Math.pow(peaks[b] / maxPeak, 0.72);
+    return { peaks, duration: decoded.duration || (ch.length / decoded.sampleRate) };
+  }
+
+  function roundRectPath(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    wctx.beginPath();
+    wctx.moveTo(x + r, y);
+    wctx.arcTo(x + w, y, x + w, y + h, r);
+    wctx.arcTo(x + w, y + h, x, y + h, r);
+    wctx.arcTo(x, y + h, x, y, r);
+    wctx.arcTo(x, y, x + w, y, r);
+    wctx.closePath();
+  }
+
+  function waveGeometry() {
+    const n = clamp(Math.floor(waveW / 6), 36, 150);
+    const gap = n > 110 ? 2 : 3;
+    const barW = Math.max(2, Math.min(5, (waveW - gap * (n - 1)) / n));
+    const totalW = n * barW + (n - 1) * gap;
+    return { n, barW, gap, totalW, offsetX: (waveW - totalW) / 2 };
+  }
+
+  function samplePeak(peaks, i, n) {
+    const a = Math.floor((i / n) * peaks.length);
+    const b = Math.max(a + 1, Math.floor(((i + 1) / n) * peaks.length));
+    let m = 0;
+    for (let j = a; j < b && j < peaks.length; j++) if (peaks[j] > m) m = peaks[j];
+    return m;
+  }
+
+  function resizeWave() {
+    const rect = el.waveCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    waveDpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    waveW = rect.width;
+    waveH = rect.height;
+    el.waveCanvas.width = Math.round(waveW * waveDpr);
+    el.waveCanvas.height = Math.round(waveH * waveDpr);
+    wctx.setTransform(waveDpr, 0, 0, waveDpr, 0, 0);
+    drawWave(currentProgress());
+  }
+
+  function drawWave(progress) {
+    if (!waveW || !waveH || !wctx) return;
+    const p = clamp(Number(progress) || 0, 0, 1);
+    const g = waveGeometry();
+    const mid = waveH / 2;
+    const maxH = waveH - 8;
+    const isDevice = Player.mode === 'device';
+    const t = performance.now() / 1000;
+    wctx.clearRect(0, 0, waveW, waveH);
+
+    const grad = wctx.createLinearGradient(g.offsetX, 0, g.offsetX + g.totalW, 0);
+    grad.addColorStop(0, '#a78bfa');
+    grad.addColorStop(0.5, '#f472b6');
+    grad.addColorStop(1, '#fb7185');
+
+    const activeDevice = isDevice && (deviceState === 'speaking' || deviceState === 'paused');
+    for (let i = 0; i < g.n; i++) {
+      let amp;
+      if (isDevice) {
+        if (activeDevice && deviceState === 'speaking') {
+          const e = Math.sin(t * 3.1 + i * 0.55) * Math.sin(t * 1.7 + i * 0.21 + 1.3);
+          const e2 = Math.sin(t * 5.3 + i * 0.9);
+          amp = 0.2 + 0.62 * Math.abs(e * 0.68 + e2 * 0.32);
+        } else if (activeDevice) {
+          amp = 0.17 + 0.08 * Math.abs(Math.sin(i * 0.7));
+        } else {
+          amp = 0.06 + 0.05 * Math.abs(Math.sin(i * 0.9));
+        }
+      } else if (Player.peaks) {
+        amp = samplePeak(Player.peaks, i, g.n);
+      } else {
+        amp = 0.06 + 0.04 * Math.abs(Math.sin(i * 0.6));
+      }
+      const h = Math.max(4, Math.min(maxH, amp * maxH));
+      const x = g.offsetX + i * (g.barW + g.gap);
+      const y = mid - h / 2;
+      const played = (i + 0.5) / g.n <= p + 0.0001 && (!isDevice || activeDevice);
+      const hovered = !isDevice && !!Player.peaks && i === Player.hover;
+      if (played) {
+        wctx.fillStyle = grad;
+        wctx.shadowColor = 'rgba(236, 72, 153, 0.38)';
+        wctx.shadowBlur = 7;
+      } else {
+        wctx.fillStyle = hovered ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.17)';
+        wctx.shadowBlur = 0;
+        wctx.shadowColor = 'transparent';
+      }
+      roundRectPath(x, y, g.barW, h, Math.min(g.barW / 2, 2.5));
+      wctx.fill();
+    }
+    wctx.shadowBlur = 0;
+    wctx.shadowColor = 'transparent';
+  }
+
+  function updateTimes(t, d) {
+    const isDevice = Player.mode === 'device';
+    el.timeCurrent.textContent = fmtTime(t);
+    el.timeTotal.textContent = (isDevice ? '~' : '') + fmtTime(d);
+  }
+  function setSeek(ratio) {
+    const r = clamp(ratio, 0, 1);
+    el.seek.value = String(Math.round(r * 1000));
+    setRangeFill(el.seek, r * 100);
+  }
+
+  function renderPlayerHeader() {
+    const item = Player.item;
+    if (!item) return;
+    const v = item.voice || {};
+    el.playerAvatar.style.opacity = '1';
+    setAvatar(el.playerAvatar, v.id || v.name, v.name);
+    el.playerVoice.textContent = v.name || 'Voice';
+    const parts = [v.language_name || 'Voice', fmtTime(Player.duration || item.duration || 0), ENGINE_LABEL[item.engine] || ''];
+    if (item.engine === 'device') parts[1] = '~' + fmtTime(item.duration || Player.duration || 0);
+    el.playerMeta.textContent = parts.filter(Boolean).join(' · ');
+  }
+
+  function updateTransportUI() {
+    const playing = (Player.mode === 'audio' && !audio.paused && !audio.ended) || (Player.mode === 'device' && deviceState === 'speaking');
+    el.iconPlay.hidden = playing;
+    el.iconPause.hidden = !playing;
+    el.playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    const canDownload = Player.mode === 'audio' && !!(Player.item && Player.item.blob);
+    el.download.disabled = !canDownload;
+    el.download.title = canDownload ? 'Download this generation as a WAV file' : 'Device voices can’t be downloaded — use Cloud server or In-browser AI';
+    renderHistory();
+  }
+
+  function ensureTick() { if (!Player.rafId) Player.rafId = requestAnimationFrame(tick); }
+  function tick() {
+    Player.rafId = 0;
+    if (Player.mode === 'audio' && !audio.paused) {
+      const d = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (Player.duration || 0);
+      const t = audio.currentTime || 0;
+      updateTimes(t, d);
+      if (!seekDragging) setSeek(d ? t / d : 0);
+      drawWave(d ? t / d : 0);
+      Player.rafId = requestAnimationFrame(tick);
+    } else if (Player.mode === 'device' && (deviceState === 'speaking' || deviceState === 'paused')) {
+      const elapsed = deviceElapsed();
+      const est = deviceEst || 1;
+      const ratio = Math.min(0.985, elapsed / est);
+      updateTimes(elapsed, est);
+      setSeek(ratio);
+      drawWave(ratio);
+      Player.rafId = requestAnimationFrame(tick);
+    }
+  }
+
+  async function loadIntoPlayer(item) {
+    stopDeviceSpeech();
+    if (Player.mode === 'audio') audio.pause();
+    hideAlert();
+    Player.mode = 'audio';
+    Player.item = item;
+    Player.peaks = null;
+    Player.hover = -1;
+    Player.duration = item.duration || 0;
+    if (!item.url) item.url = URL.createObjectURL(item.blob);
+    audio.src = item.url;
+    try { audio.load(); } catch (e) { /* ignore */ }
+
+    el.playerCard.hidden = false;
+    el.playerCard.classList.remove('device');
+    el.waveWrap.classList.remove('device');
+    el.seek.disabled = false;
+    renderPlayerHeader();
+    updateTimes(0, Player.duration);
+    setSeek(0);
+    resizeWave();
+    updateTransportUI();
+    drawWave(0);
+
+    try {
+      const res = await computePeaks(item.blob);
+      if (Player.item !== item || !res) return;
+      Player.peaks = res.peaks;
+      if (res.duration) { Player.duration = res.duration; item.duration = res.duration; }
+      renderPlayerHeader();
+      drawWave(currentProgress());
+      if (isFinite(audio.duration) && audio.duration > 0) {
+        Player.duration = audio.duration;
+        renderPlayerHeader();
+        updateTimes(audio.currentTime || 0, Player.duration);
+      }
+    } catch (e) { /* waveform is decorative — playback still works */ }
+  }
+
+  function playAudio() {
+    if (Player.mode !== 'audio' || !Player.item) return;
+    let p;
+    try { p = audio.play(); } catch (e) { return; }
+    if (p && p.catch) {
+      p.catch((err) => {
+        if (err && err.name === 'NotAllowedError') showToast('Autoplay was blocked by your browser — press play to listen.');
+        else if (err && err.name !== 'AbortError') showAlert('Playback failed. Try generating the speech again.');
+      });
+    }
+  }
+
+  function togglePlayback() {
+    if (Player.mode === 'audio') {
+      if (!Player.item) return;
+      if (audio.paused) playAudio(); else audio.pause();
+    } else if (Player.mode === 'device') {
+      if (deviceState === 'speaking') {
+        try { speechSynthesis.pause(); } catch (e) { /* ignore */ }
+        devicePausedAt = performance.now();
+        deviceState = 'paused';
+        updateTransportUI();
+      } else if (deviceState === 'paused') {
+        try { speechSynthesis.resume(); } catch (e) { /* ignore */ }
+        devicePausedTotal += performance.now() - devicePausedAt;
+        devicePausedAt = 0;
+        deviceState = 'speaking';
+        updateTransportUI();
+        ensureTick();
+      } else if (Player.item) {
+        startDeviceItem(Player.item);
+      }
+    } else if (Player.item) {
+      if (Player.item.engine === 'device') startDeviceItem(Player.item);
+      else loadIntoPlayer(Player.item).then(playAudio);
+    }
+  }
+
+  /* ---------------------------------------------------------------- Device speech */
+  function stopDeviceSpeech() {
+    const wasActive = deviceState !== 'idle';
+    deviceUtter = null;
+    deviceState = 'idle';
+    deviceStartTs = 0; devicePausedAt = 0; devicePausedTotal = 0;
+    if ('speechSynthesis' in window && (wasActive || speechSynthesis.speaking || speechSynthesis.pending)) {
+      try { speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function ensureKeepAlive() {
+    if (keepAliveTimer) return;
+    const isChromium = /Chrome|Chromium|Edg\//.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent);
+    if (!isChromium) return;
+    keepAliveTimer = setInterval(() => {
+      if (deviceState === 'idle') { clearInterval(keepAliveTimer); keepAliveTimer = 0; return; }
+      // Chromium cuts off long utterances after ~15 s unless nudged periodically.
+      if (deviceState === 'speaking' && speechSynthesis.speaking && !speechSynthesis.paused) {
+        try { speechSynthesis.pause(); speechSynthesis.resume(); } catch (e) { /* ignore */ }
+      }
+    }, 9000);
+  }
+
+  function speakWithDevice(text) {
+    if (!('speechSynthesis' in window)) { showAlert('Your browser doesn’t support device speech synthesis. Try “In-browser AI” instead.'); return; }
+    const voice = currentVoice();
+    if (!voice) { showAlert('No system voices are available on this device yet. Try “In-browser AI” instead.'); return; }
+    hideAlert();
+    const item = {
+      id: uid(), engine: 'device', voice: publicVoice(voice), text, speed: state.speed, pitch: state.pitch,
+      blob: null, url: '', duration: Math.max(1.5, text.length / (14.5 * state.speed)), estimated: true, createdAt: Date.now(),
+    };
+    addToHistory(item);
+    startDeviceItem(item);
+  }
+
+  function startDeviceItem(item) {
+    if (!('speechSynthesis' in window)) { showAlert('Your browser doesn’t support device speech synthesis.'); return; }
+    let v = state.voices.device.find((x) => x.id === item.voice.id);
+    if (!v && item.voice && item.voice.name) v = state.voices.device.find((x) => x.name === item.voice.name);
+    if (!v) { showAlert('That system voice is no longer available. Pick another device voice and generate again.'); return; }
+    hideAlert();
+
+    if (Player.mode === 'audio') audio.pause();
+    stopDeviceSpeech();
+
+    const est = Math.max(1.5, item.text.length / (14.5 * (item.speed || 1)));
+    Player.mode = 'device';
+    Player.item = item;
+    Player.peaks = null;
+    Player.duration = est;
+    Player.hover = -1;
+    deviceEst = est; deviceStartTs = performance.now(); devicePausedAt = 0; devicePausedTotal = 0;
+
+    el.playerCard.hidden = false;
+    el.playerCard.classList.add('device');
+    el.waveWrap.classList.add('device');
+    el.seek.disabled = true;
+    setSeek(0);
+    renderPlayerHeader();
+    updateTimes(0, est);
+    resizeWave();
+
+    const u = new SpeechSynthesisUtterance(item.text);
+    u.voice = v.raw;
+    u.lang = v.raw.lang || v.language || 'en-US';
+    u.rate = clamp(item.speed || 1, 0.1, 10);
+    u.pitch = clamp(item.pitch != null ? item.pitch : 1, 0, 2);
+    u.volume = 1;
+    deviceUtter = u;
+    deviceState = 'speaking';
+    u.onstart = () => { if (deviceUtter !== u) return; deviceState = 'speaking'; updateTransportUI(); ensureTick(); };
+    u.onend = () => {
+      if (deviceUtter !== u) return;
+      deviceUtter = null; deviceState = 'idle'; deviceStartTs = 0;
+      setSeek(0); updateTimes(0, est); updateTransportUI(); drawWave(0);
+    };
+    u.onerror = (ev) => {
+      if (deviceUtter !== u) return;
+      const code = ev && ev.error;
+      deviceUtter = null; deviceState = 'idle'; deviceStartTs = 0;
+      setSeek(0); updateTimes(0, est); updateTransportUI(); drawWave(0);
+      if (code && code !== 'interrupted' && code !== 'canceled') showAlert(`Device speech failed (${code}). Try another device voice or the “In-browser AI” engine.`);
+    };
+
+    updateTransportUI();
+    ensureTick();
+    try { speechSynthesis.speak(u); }
+    catch (e) {
+      deviceUtter = null; deviceState = 'idle'; updateTransportUI();
+      showAlert('Device speech could not start: ' + (e && e.message ? e.message : e));
+      return;
+    }
+    ensureKeepAlive();
+  }
+
+  /* ---------------------------------------------------------------- History */
+  function addToHistory(item) {
+    state.history = state.history.filter((h) => h.id !== item.id);
+    state.history.unshift(item);
+    while (state.history.length > HISTORY_LIMIT) {
+      const removed = state.history.pop();
+      if (removed && removed.url && (!Player.item || Player.item.id !== removed.id)) URL.revokeObjectURL(removed.url);
+    }
+    renderHistory();
+  }
+
+  function clearHistory() {
+    state.history.forEach((h) => { if (h.url && (!Player.item || Player.item.id !== h.id)) URL.revokeObjectURL(h.url); });
+    state.history = [];
+    renderHistory();
+  }
+
+  function downloadItem(item) {
+    if (!item || !item.blob) { showToast('Device voices can’t be downloaded — switch to Cloud server or In-browser AI.'); return; }
+    if (!item.url) item.url = URL.createObjectURL(item.blob);
+    const d = new Date(item.createdAt || Date.now());
+    const pad = (n) => String(n).padStart(2, '0');
+    const slug = (item.text || 'speech').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').slice(0, 4).join('-') || 'speech';
+    const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    const a = document.createElement('a');
+    a.href = item.url;
+    a.download = `vocalis-${slug}-${stamp}.wav`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    showToast('Downloading WAV…');
+  }
+
+  function renderHistory() {
+    if (!el.recentList) return;
+    if (!state.history.length) { el.recent.hidden = true; el.recentList.replaceChildren(); return; }
+    el.recent.hidden = false;
+    const frag = document.createDocumentFragment();
+    state.history.forEach((item) => {
+      const isCurrent = !!(Player.item && Player.item.id === item.id);
+      const li = document.createElement('li');
+      li.className = 'recent-item' + (isCurrent ? ' active' : '');
+
+      const av = document.createElement('span');
+      av.className = 'voice-avatar';
+      setAvatar(av, item.voice.id || item.voice.name, item.voice.name);
+
+      const textWrap = document.createElement('div');
+      textWrap.className = 'ri-text';
+      const snippet = document.createElement('div');
+      snippet.className = 'ri-snippet';
+      snippet.textContent = item.text.replace(/\s+/g, ' ').trim();
+      const meta = document.createElement('div');
+      meta.className = 'ri-meta';
+      const durText = (item.engine === 'device' ? '~' : '') + fmtTime(item.duration || 0);
+      meta.textContent = `${item.voice.name} · ${ENGINE_LABEL[item.engine] || item.engine} · ${durText}`;
+      textWrap.append(snippet, meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'ri-actions';
+      const isPlaying = isCurrent && ((Player.mode === 'audio' && !audio.paused) || (Player.mode === 'device' && deviceState === 'speaking'));
+      const play = document.createElement('button');
+      play.type = 'button';
+      play.className = 'icon-btn ri-play' + (isPlaying ? ' is-playing' : '');
+      play.setAttribute('aria-label', isPlaying ? 'Pause' : `Play: ${item.voice.name}`);
+      play.innerHTML = isPlaying ? ICON_PAUSE_SM : ICON_PLAY_SM;
+      play.addEventListener('click', () => activateItem(item));
+      actions.append(play);
+      if (item.blob) {
+        const dl = document.createElement('button');
+        dl.type = 'button';
+        dl.className = 'icon-btn ri-dl';
+        dl.setAttribute('aria-label', 'Download WAV');
+        dl.title = 'Download WAV';
+        dl.innerHTML = ICON_DOWNLOAD_SM;
+        dl.addEventListener('click', () => downloadItem(item));
+        actions.append(dl);
+      }
+
+      li.append(av, textWrap, actions);
+      frag.append(li);
+    });
+    el.recentList.replaceChildren(frag);
+  }
+
+  async function activateItem(item) {
+    const isCurrent = !!(Player.item && Player.item.id === item.id);
+    if (isCurrent) { togglePlayback(); return; }
+    hideAlert();
+    if (item.engine === 'device') { startDeviceItem(item); return; }
+    await loadIntoPlayer(item);
+    playAudio();
+  }
+
+  /* ============================================================================
+     SERVER SETTINGS DIALOG
+     ========================================================================== */
+  let pendingServer = null;
+
+  function setServerResult(msg, cls) {
+    if (!msg) { el.serverResult.hidden = true; el.serverResult.textContent = ''; el.serverResult.className = 'server-result'; return; }
+    el.serverResult.hidden = false;
+    el.serverResult.textContent = msg;
+    el.serverResult.className = 'server-result ' + (cls || 'info');
+  }
+  function setServerTesting(testing) {
+    el.btnServerSave.disabled = testing;
+    el.btnServerSave.classList.toggle('is-busy', testing);
+    const idle = $('.gen-idle', el.btnServerSave), busy = $('.gen-busy', el.btnServerSave);
+    if (idle) idle.hidden = testing;
+    if (busy) busy.hidden = !testing;
+  }
+
+  function openServerDialog() {
+    el.serverUrl.value = state.server.base || '';
+    el.serverKey.value = state.server.key || '';
+    pendingServer = null;
+    setServerTesting(false);
+    const idle = $('.gen-idle', el.btnServerSave);
+    if (idle) idle.textContent = 'Test & save';
+    if (state.server.base) {
+      const map = {
+        online: ['Connected — the cloud engine is ready to use.', 'ok'],
+        loading: ['Server reached — it’s waking up right now.', 'info'],
+        checking: ['Checking the server…', 'info'],
+        offline: ['The saved server isn’t responding right now.', 'err'],
+      };
+      const m = map[state.serverStatus];
+      if (m) setServerResult(m[0], m[1]);
+    } else {
+      setServerResult('No server connected yet. Paste the URL of your Vocalis backend below — it’s a one-click Docker app (see backend/README.md).', 'info');
+    }
+    if (typeof el.dialog.showModal === 'function') { if (!el.dialog.open) el.dialog.showModal(); }
+    else el.dialog.setAttribute('open', '');
+    setTimeout(() => { try { el.serverUrl.focus(); el.serverUrl.select(); } catch (e) { /* ignore */ } }, 60);
+  }
+
+  function closeServerDialog() {
+    try { if (el.dialog.open) el.dialog.close(); else el.dialog.removeAttribute('open'); } catch (e) { /* ignore */ }
+  }
+
+  function normalizeServerUrl(raw) {
+    let s = String(raw || '').trim();
+    if (!s) return '';
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(s)) {
+      const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(s);
+      s = (local ? 'http://' : 'https://') + s;
+    }
+    let u;
+    try { u = new URL(s); } catch (e) { throw new Error('invalid'); }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('invalid');
+    return u.origin + u.pathname.replace(/\/+$/, '');
+  }
+
+  function applyServer(base, key) {
+    resetPolling();
+    state.server = { base: base || '', key: key || '' };
+    state.voices.cloud = [];
+    state.serverInfo = null;
+    const isDefault = base === normalizeLoose(CONFIG.apiBase) && (key || '') === String(CONFIG.apiKey || '').trim();
+    if (isDefault) store.remove('vocalis.server');
+    else store.set('vocalis.server', JSON.stringify({ base: base || '', key: key || '' }));
+  }
+
+  async function onServerSubmit(e) {
+    if (e) e.preventDefault();
+    let base;
+    try { base = normalizeServerUrl(el.serverUrl.value); }
+    catch (err) { pendingServer = null; setServerResult('That doesn’t look like a valid URL. Example: https://your-space.hf.space', 'err'); return; }
+    const key = el.serverKey.value.trim();
+    if (!base) {
+      setServerResult('Enter your server URL first — or click “Remove server” to use the in-browser engines only.', 'err');
+      return;
+    }
+    if (window.location.protocol === 'https:' && base.indexOf('http://') === 0 && !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(base)) {
+      setServerResult('This site is served over HTTPS, so the cloud server must also use https://.', 'err');
+      return;
+    }
+
+    // Second press on the same URL → trust the user and keep trying in the background.
+    if (pendingServer && pendingServer.base === base && pendingServer.key === key) {
+      pendingServer = null;
+      applyServer(base, key);
+      setServerStatus('offline');
+      startWakePolling(5000, 180000);
+      closeServerDialog();
+      showToast('Server saved. We’ll keep checking until it wakes up.');
+      return;
+    }
+
+    setServerTesting(true);
+    setServerResult('Contacting the server…', 'info');
+    const previous = state.server;
+    state.server = { base, key }; // temporary, for the probe
+    let h = await fetchHealth(9000);
+    if (h.status === 'unreachable') { await sleep(1200); h = await fetchHealth(9000); }
+    state.server = previous;
+    setServerTesting(false);
+
+    if (h.status === 'online') {
+      pendingServer = null;
+      applyServer(base, key);
+      state.userChoseEngine = false;
+      onServerOnline(h.data);
+      selectEngine('cloud', { user: false });
+      store.set('vocalis.engine', 'cloud');
+      updateHint();
+      closeServerDialog();
+      showToast(`Cloud server connected — ${(h.data && h.data.voice_count) || 'voices'} voices ready!`);
+    } else if (h.status === 'loading') {
+      pendingServer = null;
+      applyServer(base, key);
+      setServerStatus('loading', h.data);
+      selectEngine('cloud', { user: false });
+      store.set('vocalis.engine', 'cloud');
+      startWakePolling(3500, 180000);
+      closeServerDialog();
+      showToast('Server found! It’s waking up — your first generation will wait for it.');
+    } else if (h.status === 'offline') {
+      pendingServer = null;
+      setServerResult(h.error === 'auth'
+        ? 'The server is online but rejected the API key. Double-check the key and try again.'
+        : `The server answered with an error (HTTP ${h.http || '?'}). Make sure the URL points to a Vocalis backend.`, 'err');
+    } else {
+      pendingServer = { base, key };
+      const idle = $('.gen-idle', el.btnServerSave);
+      if (idle) idle.textContent = 'Save anyway';
+      setServerResult('Couldn’t reach that server. It may be asleep, still building, or the URL may be wrong. Check the URL, or press “Save anyway” to keep trying in the background.', 'err');
+    }
+  }
+
+  function onServerRemove() {
+    resetPolling();
+    store.remove('vocalis.server');
+    state.server = { base: normalizeLoose(CONFIG.apiBase), key: String(CONFIG.apiKey || '').trim() };
+    state.voices.cloud = [];
+    state.serverInfo = null;
+    pendingServer = null;
+    closeServerDialog();
+    if (state.server.base) {
+      setServerStatus('checking');
+      fetchHealth(6500).then((h) => {
+        if (h.status === 'online') onServerOnline(h.data);
+        else if (h.status === 'loading') { setServerStatus('loading', h.data); startWakePolling(3500, 160000); }
+        else setServerStatus('offline');
+      });
+    } else {
+      setServerStatus('unconfigured');
+      if (state.engine === 'cloud') selectEngine('neural', { user: false });
+      updateHint();
+    }
+    showToast('Cloud server disconnected.');
+  }
+
+  /* ============================================================================
+     EVENT WIRING
+     ========================================================================== */
+  function bindPlayerEvents() {
+    audio.addEventListener('play', () => { updateTransportUI(); ensureTick(); });
+    audio.addEventListener('pause', () => { updateTransportUI(); });
+    audio.addEventListener('ended', () => { updateTransportUI(); drawWave(1); });
+    audio.addEventListener('timeupdate', () => {
+      if (Player.mode !== 'audio') return;
+      const d = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (Player.duration || 0);
+      const t = audio.currentTime || 0;
+      if (audio.paused) {
+        updateTimes(t, d);
+        if (!seekDragging) setSeek(d ? t / d : 0);
+        drawWave(d ? t / d : 0);
+      }
+    });
+    audio.addEventListener('loadedmetadata', () => {
+      if (Player.mode === 'audio' && isFinite(audio.duration) && audio.duration > 0) {
+        if (Math.abs((Player.duration || 0) - audio.duration) > 0.05) {
+          Player.duration = audio.duration;
+          renderPlayerHeader();
+        }
+        updateTimes(audio.currentTime || 0, Player.duration);
+      }
+    });
+    audio.addEventListener('error', () => {
+      if (Player.mode === 'audio' && Player.item && audio.getAttribute('src')) showAlert('This audio could not be played. Try generating it again.');
+    });
+
+    el.playBtn.addEventListener('click', togglePlayback);
+    el.download.addEventListener('click', () => { if (Player.item) downloadItem(Player.item); });
+    el.clearRecent.addEventListener('click', clearHistory);
+
+    el.seek.addEventListener('pointerdown', () => { seekDragging = true; });
+    window.addEventListener('pointerup', () => { seekDragging = false; });
+    el.seek.addEventListener('input', () => {
+      if (Player.mode !== 'audio') return;
+      const d = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (Player.duration || 0);
+      if (!d) return;
+      const ratio = Number(el.seek.value) / 1000;
+      audio.currentTime = ratio * d;
+      setRangeFill(el.seek, ratio * 100);
+      updateTimes(ratio * d, d);
+      if (audio.paused) drawWave(ratio);
+    });
+
+    const ratioFromEvent = (e) => {
+      const rect = el.waveCanvas.getBoundingClientRect();
+      return { ratio: clamp((e.clientX - rect.left) / Math.max(1, rect.width), 0, 1), x: e.clientX - rect.left };
+    };
+    const waveSeekTo = (ratio) => {
+      const d = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (Player.duration || 0);
+      if (!d) return;
+      audio.currentTime = clamp(ratio, 0, 0.999) * d;
+      setSeek(ratio);
+      updateTimes(audio.currentTime || 0, d);
+      if (audio.paused) drawWave(ratio);
+    };
+    el.waveCanvas.addEventListener('pointerdown', (e) => {
+      if (Player.mode !== 'audio' || !Player.item) return;
+      waveDragging = true;
+      try { el.waveCanvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      waveSeekTo(ratioFromEvent(e).ratio);
+    });
+    el.waveCanvas.addEventListener('pointermove', (e) => {
+      if (Player.mode !== 'audio') return;
+      if (waveDragging) { waveSeekTo(ratioFromEvent(e).ratio); return; }
+      if (!Player.peaks) return;
+      const g = waveGeometry();
+      const pos = ratioFromEvent(e);
+      const idx = Math.floor(((pos.x - g.offsetX) / g.totalW) * g.n);
+      const hover = (idx >= 0 && idx < g.n) ? idx : -1;
+      if (hover !== Player.hover) {
+        Player.hover = hover;
+        if (audio.paused) drawWave(currentProgress());
+      }
+    });
+    const endWaveDrag = (e) => {
+      if (!waveDragging) return;
+      waveDragging = false;
+      try { el.waveCanvas.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    };
+    el.waveCanvas.addEventListener('pointerup', endWaveDrag);
+    el.waveCanvas.addEventListener('pointercancel', endWaveDrag);
+    el.waveCanvas.addEventListener('pointerleave', () => {
+      if (!waveDragging && Player.hover !== -1) {
+        Player.hover = -1;
+        if (Player.mode === 'audio' && audio.paused) drawWave(currentProgress());
+      }
+    });
+  }
+
+  function bindEvents() {
+    el.textarea.addEventListener('input', () => { updateCounter(); saveDraft(); });
+
+    el.btnSample.addEventListener('click', () => {
+      el.textarea.value = SAMPLE_TEXTS[state.sampleIdx % SAMPLE_TEXTS.length];
+      state.sampleIdx += 1;
+      updateCounter();
+      saveDraft();
+      el.textarea.focus();
+    });
+    el.btnClear.addEventListener('click', () => {
+      el.textarea.value = '';
+      updateCounter();
+      saveDraft();
+      el.textarea.focus();
+    });
+
+    $$('.seg', el.engineButtons).forEach((btn) => {
+      btn.addEventListener('click', () => selectEngine(btn.dataset.engine, { user: true }));
+    });
+
+    el.voiceBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleVoicePopover(); });
+    document.addEventListener('pointerdown', (e) => {
+      if (el.voicePop.hidden) return;
+      if (el.voicePop.contains(e.target) || el.voiceBtn.contains(e.target)) return;
+      toggleVoicePopover(false);
+    });
+
+    el.speed.addEventListener('input', () => {
+      state.speed = Math.round(parseFloat(el.speed.value) * 100) / 100;
+      syncSpeedUI();
+      store.set('vocalis.speed', String(state.speed));
+    });
+    el.pitch.addEventListener('input', () => {
+      state.pitch = Math.round(parseFloat(el.pitch.value) * 10) / 10;
+      syncPitchUI();
+      store.set('vocalis.pitch', String(state.pitch));
+    });
+
+    el.generate.addEventListener('click', onGenerate);
+    el.cancel.addEventListener('click', cancelGeneration);
+
+    el.statusPill.addEventListener('click', openServerDialog);
+    el.serverForm.addEventListener('submit', onServerSubmit);
+    el.btnServerX.addEventListener('click', closeServerDialog);
+    el.btnServerClose.addEventListener('click', closeServerDialog);
+    el.btnServerClear.addEventListener('click', onServerRemove);
+    el.dialog.addEventListener('click', (e) => { if (e.target === el.dialog) closeServerDialog(); });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !el.voicePop.hidden) {
+        toggleVoicePopover(false);
+        el.voiceBtn.focus();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        if (el.dialog.open) return;
+        e.preventDefault();
+        if (!state.busy) onGenerate();
+      }
+    });
+
+    bindPlayerEvents();
+  }
+
+  /* ============================================================================
+     BOOT
+     ========================================================================== */
+  async function boot() {
+    // Restore draft (first-time visitors get a ready-to-play sample text).
+    el.textarea.value = store.get('vocalis.text', '');
+    if (!el.textarea.value && !store.get('vocalis.visited', '')) {
+      el.textarea.value = SAMPLE_TEXTS[0];
+      store.set('vocalis.visited', '1');
+      store.set('vocalis.text', el.textarea.value);
+    }
+    updateCounter();
+    syncSpeedUI();
+    syncPitchUI();
+
+    refreshDeviceVoices();
+    if ('speechSynthesis' in window) {
+      if (typeof speechSynthesis.addEventListener === 'function') speechSynthesis.addEventListener('voiceschanged', refreshDeviceVoices);
+      else speechSynthesis.onvoiceschanged = refreshDeviceVoices;
+    }
+
+    if (window.ResizeObserver) new ResizeObserver(() => resizeWave()).observe(el.waveCanvas);
+    else window.addEventListener('resize', resizeWave);
+
+    bindEvents();
+
+    // Initial engine: respects the last explicit choice; the cloud engine is
+    // only activated after the server has been verified as reachable.
+    const pref = store.get('vocalis.engine', '');
+    let initial = (pref === 'device' || pref === 'neural') ? pref : 'neural';
+    if (initial === 'device' && !('speechSynthesis' in window)) initial = 'neural';
+    state.engine = initial;
+    ensureVoice();
+    renderVoiceButton();
+    updateHint();
+    updateEngineUI();
+    updateTransportUI();
+
+    if (!state.server.base) {
+      setServerStatus('unconfigured');
+      updateHint();
+      return;
+    }
+
+    setServerStatus('checking');
+    const h = await fetchHealth(6500);
+    if (h.status === 'online') {
+      onServerOnline(h.data);
+    } else if (h.status === 'loading') {
+      setServerStatus('loading', h.data);
+      startWakePolling(3500, 180000);
+    } else {
+      setServerStatus('offline');
+      if (h.status === 'unreachable') startWakePolling(6000, 150000);
+    }
+    updateHint();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+
+})();

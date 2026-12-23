@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Model weights (downloaded at runtime or built into the Docker image)
+backend/models/
+*.part
+*.onnx
+*.onnx.data
+
+# Local config & logs
+.env
+.env.*
+*.log
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
