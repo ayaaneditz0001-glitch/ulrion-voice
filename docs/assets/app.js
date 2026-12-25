@@ -471,24 +471,57 @@
     el.hint.innerHTML = `${fn ? fn() : ''} <span class="kbd-tip">· <kbd>${MOD_KEY}</kbd> + <kbd>Enter</kbd></span>`;
   }
 
+  function isFavVoice(id) { return !!(window.UlrionAuth && window.UlrionAuth.isFavourite && window.UlrionAuth.isFavourite(id)); }
+
+  async function toggleFavVoice(id, btn) {
+    if (!window.UlrionAuth || !window.UlrionAuth.isSignedIn()) { if (window.UlrionAuth) window.UlrionAuth.requireAuth(); return; }
+    if (btn) btn.disabled = true;
+    const res = await window.UlrionAuth.toggleFavourite(id);
+    if (btn) btn.disabled = false;
+    if (res && res.ok) {
+      syncFavButtons();
+      renderVoiceButton();
+      showToast(res.favourite ? 'Saved to favourites.' : 'Removed from favourites.', 2200);
+    }
+  }
+
+  function syncFavButtons() {
+    $$('.fav-toggle').forEach((btn) => {
+      const on = isFavVoice(btn.dataset.favId);
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.setAttribute('aria-label', on ? 'Remove from favourites' : 'Save to favourites');
+      btn.title = on ? 'Remove from favourites' : 'Save to favourites';
+    });
+    const p = document.getElementById('btn-fav-player');
+    if (p && Player.item && Player.item.voice) {
+      const on = isFavVoice(Player.item.voice.id);
+      p.classList.toggle('active', on);
+      p.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const lbl = document.getElementById('fav-player-label');
+      if (lbl) lbl.textContent = on ? 'Favourited' : 'Favourite';
+    }
+  }
+
   function renderVoiceButton() {
     const v = currentVoice();
     if (!v) {
-      el.voiceAvatar.textContent = '··';
+      el.voiceAvatar.textContent = '--';
       el.voiceAvatar.style.setProperty('--h', '265');
       el.voiceAvatar.style.opacity = '0.55';
-      el.voiceName.textContent = state.engine === 'device' ? (el.voicePop && state.engine === 'device' ? 'System voices' : 'System voices') : 'No voices yet';
-      el.voiceSub.textContent = state.engine === 'device' ? 'No device voices detected' : (state.engine === 'cloud' ? 'Cloud server not connected' : 'Loading…');
+      el.voiceName.textContent = state.engine === 'device' ? 'System voices' : 'No voices yet';
+      el.voiceSub.textContent = state.engine === 'device' ? 'No device voices detected' : (state.engine === 'cloud' ? 'Cloud server not connected' : 'Loading...');
       return;
     }
     el.voiceAvatar.style.opacity = '1';
     setAvatar(el.voiceAvatar, v.id, v.name);
+    const fav = isFavVoice(v.id) ? ' ♥' : '';
     el.voiceName.textContent = v.name;
     el.voiceSub.textContent = v.kind === 'device'
-      ? `${v.language_name} · System voice`
+      ? v.language_name + ' · System voice' + fav
       : v.kind === 'edge'
-        ? `${v.language_name} · Edge Neural`
-        : `${v.language_name} · ${v.gender === 'female' ? 'Female' : 'Male'}`;
+        ? v.language_name + ' · Edge Neural' + fav
+        : v.language_name + ' · ' + (v.gender === 'female' ? 'Female' : 'Male') + fav;
   }
 
   function renderVoicePopover() {
@@ -500,9 +533,9 @@
       const empty = document.createElement('div');
       empty.className = 'voice-pop-empty';
       if (state.engine === 'device') {
-        empty.innerHTML = '<b>No system voices found.</b><br>Your browser or operating system isn’t exposing any speech voices. Try “In-browser AI” instead.';
+        empty.innerHTML = '<b>No system voices found.</b><br>Your browser or operating system isn\'t exposing any speech voices. Try “In-browser AI” instead.';
       } else if (state.engine === 'cloud') {
-        empty.textContent = 'Voices haven’t loaded yet. Give it a second and open this list again.';
+        empty.textContent = 'Voices haven\'t loaded yet. Give it a second and open this list again.';
       } else {
         empty.textContent = 'No voices available.';
       }
@@ -510,7 +543,10 @@
       return;
     }
 
+    // Build groups (favourites first when present)
+    const favList = list.filter((v) => isFavVoice(v.id));
     const groups = new Map();
+    if (favList.length) groups.set('__fav__', { flag: '♥', name: 'Favourites', items: favList, fav: true });
     list.forEach((v) => {
       const key = v.group || v.language;
       if (!groups.has(key)) groups.set(key, { flag: v.group_flag || v.flag, name: v.group_name || v.language_name, items: [] });
@@ -527,7 +563,7 @@
       filterInput.type = 'search';
       filterInput.autocomplete = 'off';
       filterInput.spellcheck = false;
-      filterInput.placeholder = `Search ${list.length} voices — name, accent, language…`;
+      filterInput.placeholder = 'Search ' + list.length + ' voices \u2014 name, accent, language\u2026';
       filterInput.setAttribute('aria-label', 'Search voices');
       filterInput.value = state.voiceQuery || '';
       searchWrap.append(filterInput);
@@ -540,16 +576,16 @@
     }
     groups.forEach((group) => {
       const section = document.createElement('div');
-      section.className = 'voice-group';
+      section.className = 'voice-group' + (group.fav ? ' fav-group' : '');
 
       const head = document.createElement('div');
       head.className = 'voice-group-title';
       const flagEl = document.createElement('span');
-      flagEl.textContent = group.flag || '🌐';
+      flagEl.textContent = group.flag || '•';
       const nameEl = document.createElement('span');
       nameEl.textContent = group.name;
       const countEl = document.createElement('span');
-      countEl.textContent = `${group.items.length} voice${group.items.length === 1 ? '' : 's'}`;
+      countEl.textContent = group.items.length + ' voice' + (group.items.length === 1 ? '' : 's');
       countEl.style.cssText = 'margin-left:auto;letter-spacing:0;text-transform:none;font-weight:500;';
       head.append(flagEl, nameEl, countEl);
       section.append(head);
@@ -564,8 +600,8 @@
         btn.setAttribute('role', 'option');
         btn.setAttribute('aria-selected', selected ? 'true' : 'false');
         btn.dataset.voiceId = v.id;
-        btn.dataset.search = [v.name, v.language_name, v.group_name || '', v.provider || '', v.gender].join(' ').toLowerCase();
-        btn.title = `${v.name} — ${v.language_name}${v.provider ? ' · ' + v.provider : ''}`;
+        btn.dataset.search = [v.name, v.language_name, v.group_name || '', v.provider || '', v.gender, isFavVoice(v.id) ? 'favourite favorite' : ''].join(' ').toLowerCase();
+        btn.title = v.name + ' — ' + v.language_name + (v.provider ? ' · ' + v.provider : '');
 
         const av = document.createElement('span');
         av.className = 'voice-avatar';
@@ -589,14 +625,26 @@
         const genderText = v.gender === 'female' ? 'Female' : 'Male';
         sub.textContent = v.kind === 'device'
           ? 'System voice'
-          : v.kind === 'edge' ? `${genderText} · Edge Neural` : genderText;
+          : v.kind === 'edge' ? (genderText + ' · Edge Neural') : genderText;
         meta.append(nm, sub);
 
+        const actions = document.createElement('span');
+        actions.className = 'vi-actions';
+        const favBtn = document.createElement('button');
+        favBtn.type = 'button';
+        favBtn.className = 'fav-toggle' + (isFavVoice(v.id) ? ' active' : '');
+        favBtn.dataset.favId = v.id;
+        favBtn.setAttribute('aria-pressed', isFavVoice(v.id) ? 'true' : 'false');
+        favBtn.setAttribute('aria-label', isFavVoice(v.id) ? 'Remove from favourites' : 'Save to favourites');
+        favBtn.title = isFavVoice(v.id) ? 'Remove from favourites' : 'Save to favourites';
+        favBtn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-4.4-9.3-9A5.5 5.5 0 0 1 12 6.6 5.5 5.5 0 0 1 21.3 12c-2.3 4.6-9.3 9-9.3 9Z"/></svg>';
+        favBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); toggleFavVoice(v.id, favBtn); });
         const check = document.createElement('span');
         check.className = 'vi-check';
         check.innerHTML = ICON_CHECK;
+        actions.append(favBtn, check);
 
-        btn.append(av, meta, check);
+        btn.append(av, meta, actions);
         btn.addEventListener('click', () => chooseVoice(v.id));
         grid.append(btn);
       });
@@ -938,6 +986,11 @@
   async function onGenerate() {
     if (state.busy) return;
     hideAlert();
+    if (window.UlrionAuth && !window.UlrionAuth.isSignedIn()) {
+      showAlert('Sign in to generate speech, save favourites, and sync your history across devices.');
+      window.UlrionAuth.openSignIn('signup');
+      return;
+    }
     const text = el.textarea.value.trim();
     if (!text) {
       showAlert('Write or paste some text first — then press Generate speech.');
@@ -1174,6 +1227,7 @@
     const parts = [v.language_name || 'Voice', fmtTime(Player.duration || item.duration || 0), ENGINE_LABEL[item.engine] || ''];
     if (item.engine === 'device') parts[1] = '~' + fmtTime(item.duration || Player.duration || 0);
     el.playerMeta.textContent = parts.filter(Boolean).join(' · ');
+    syncFavButtons();
   }
 
   function updateTransportUI() {
@@ -1393,12 +1447,22 @@
       if (removed && removed.url && (!Player.item || Player.item.id !== removed.id)) URL.revokeObjectURL(removed.url);
     }
     renderHistory();
+    // Sync metadata to the signed-in account (no audio blob).
+    if (window.UlrionAuth && window.UlrionAuth.isSignedIn()) {
+      window.UlrionAuth.saveHistoryItem(item).catch(() => {});
+    }
   }
 
-  function clearHistory() {
+  async function clearHistory() {
+    const ok = window.confirm('Clear your recent generations? This removes synced history from your account too.');
+    if (!ok) return;
     state.history.forEach((h) => { if (h.url && (!Player.item || Player.item.id !== h.id)) URL.revokeObjectURL(h.url); });
     state.history = [];
     renderHistory();
+    if (window.UlrionAuth && window.UlrionAuth.isSignedIn()) {
+      try { await window.UlrionAuth.clearHistory(); showToast('History cleared.'); }
+      catch (e) { showToast('History cleared locally, but cloud sync failed. Try again.'); }
+    }
   }
 
   function downloadItem(item) {
@@ -1441,7 +1505,8 @@
       const meta = document.createElement('div');
       meta.className = 'ri-meta';
       const durText = (item.engine === 'device' ? '~' : '') + fmtTime(item.duration || 0);
-      meta.textContent = `${item.voice.name} · ${ENGINE_LABEL[item.engine] || item.engine} · ${durText}`;
+      const synced = (!item.blob && item.remote) ? ' · synced' : '';
+      meta.textContent = ((item.voice && item.voice.name) || 'Voice') + ' \u00b7 ' + (ENGINE_LABEL[item.engine] || item.engine) + ' \u00b7 ' + durText + synced;
       textWrap.append(snippet, meta);
 
       const actions = document.createElement('div');
@@ -1450,7 +1515,7 @@
       const play = document.createElement('button');
       play.type = 'button';
       play.className = 'icon-btn ri-play' + (isPlaying ? ' is-playing' : '');
-      play.setAttribute('aria-label', isPlaying ? 'Pause' : `Play: ${item.voice.name}`);
+      play.setAttribute('aria-label', isPlaying ? 'Pause' : (canPlay ? 'Play: ' + ((item.voice && item.voice.name) || 'voice') : 'Restore settings'));
       play.innerHTML = isPlaying ? ICON_PAUSE_SM : ICON_PLAY_SM;
       play.addEventListener('click', () => activateItem(item));
       actions.append(play);
@@ -1473,8 +1538,30 @@
 
   async function activateItem(item) {
     const isCurrent = !!(Player.item && Player.item.id === item.id);
-    if (isCurrent) { togglePlayback(); return; }
+    if (isCurrent && item.blob) { togglePlayback(); return; }
     hideAlert();
+
+    // Remote history (synced from another device) has no local audio blob.
+    if (!item.blob && item.engine !== 'device') {
+      // Restore settings into the studio so the user can regenerate.
+      if (item.text) { el.textarea.value = item.text; updateCounter(); saveDraft(); }
+      if (item.engine && (item.engine === 'cloud' || item.engine === 'neural' || item.engine === 'device')) {
+        selectEngine(item.engine, { user: true });
+      }
+      if (item.voice && item.voice.id) {
+        const eng = item.engine || state.engine;
+        state.voice[eng] = item.voice.id;
+        store.set('vocalis.voice.' + eng, item.voice.id);
+        ensureVoice();
+        renderVoiceButton();
+      }
+      if (typeof item.speed === 'number') { state.speed = clamp(item.speed, 0.5, 2); syncSpeedUI(); store.set('vocalis.speed', String(state.speed)); }
+      if (typeof item.pitch === 'number') { state.pitch = clamp(item.pitch, 0, 2); syncPitchUI(); store.set('vocalis.pitch', String(state.pitch)); }
+      showToast('Settings restored from synced history — press Generate to recreate the audio on this device.');
+      window.scrollTo({ top: document.getElementById('studio')?.offsetTop - 80 || 0, behavior: 'smooth' });
+      return;
+    }
+
     if (item.engine === 'device') { startDeviceItem(item); return; }
     await loadIntoPlayer(item);
     playAudio();
@@ -1733,7 +1820,70 @@
     });
   }
 
+  function bindAccountSync() {
+    const favBtn = document.getElementById('btn-fav-player');
+    if (favBtn) favBtn.addEventListener('click', async () => {
+      const v = Player.item && Player.item.voice;
+      if (!v || !v.id) { showToast('Generate or select a voice first.'); return; }
+      await toggleFavVoice(v.id, favBtn);
+    });
+
+    window.addEventListener('ulrion:favourites-sync', () => {
+      syncFavButtons();
+      // Re-render popover if open so hearts reflect.
+      if (el.voicePop && !el.voicePop.hidden) renderVoicePopover();
+    });
+    window.addEventListener('ulrion:history-sync', (e) => {
+      const remote = (e && e.detail && Array.isArray(e.detail.items)) ? e.detail.items : [];
+      mergeRemoteHistory(remote);
+    });
+    window.addEventListener('ulrion:auth-changed', (e) => {
+      const signedIn = !!(e && e.detail && e.detail.signedIn);
+      syncFavButtons();
+      if (!signedIn) {
+        // Clear local in-memory history view; Firestore will resync on next sign-in.
+        // Keep nothing sensitive around.
+        state.history = [];
+        renderHistory();
+      }
+      updateHistorySyncBadge(signedIn);
+    });
+  }
+
+  function updateHistorySyncBadge(signedIn) {
+    const b = document.getElementById('history-sync-badge');
+    if (!b) return;
+    b.hidden = !signedIn;
+    b.textContent = signedIn ? 'Synced across devices' : '';
+  }
+
+  function mergeRemoteHistory(remoteItems) {
+    // Keep local blobs for items we already have this session; overlay remote metadata.
+    const localById = new Map();
+    (state.history || []).forEach((it) => { if (it && it.id) localById.set(it.id, it); });
+    const merged = [];
+    const seen = new Set();
+    (remoteItems || []).forEach((r) => {
+      if (!r || !r.id) return;
+      const local = localById.get(r.id);
+      if (local && local.blob) {
+        merged.push(Object.assign({}, r, { blob: local.blob, url: local.url || '', remote: true }));
+      } else {
+        merged.push(Object.assign({}, r, { blob: null, url: '', remote: true }));
+      }
+      seen.add(r.id);
+    });
+    // Keep any local-only items (not yet synced / no auth) at front.
+    (state.history || []).forEach((it) => {
+      if (!it || !it.id || seen.has(it.id)) return;
+      if (it.blob) merged.unshift(it);
+    });
+    state.history = merged.slice(0, HISTORY_LIMIT);
+    renderHistory();
+  }
+
   function bindEvents() {
+    bindAccountSync();
     el.textarea.addEventListener('input', () => { updateCounter(); saveDraft(); });
 
     el.btnSample.addEventListener('click', () => {
@@ -1858,5 +2008,15 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
+
+  // Fallback if the auth module didn't load (ad blocker / connection issue).
+  setTimeout(() => {
+    if (!window.UlrionAuth) {
+      const note = document.querySelector('.auth-gate-note');
+      if (note) note.textContent = 'Sign-in could not load. Check your connection or ad blocker, then refresh the page.';
+      const gate = document.getElementById('auth-gate');
+      if (gate) gate.hidden = false;
+    }
+  }, 7000);
 
 })();

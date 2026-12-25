@@ -70,6 +70,10 @@
                 <span>Your email isn’t verified yet. Check your inbox for the link.</span>
                 <button type="button" id="auth-resend" class="link-btn">Resend verification email</button>
               </div>
+              <button type="button" id="auth-manage-btn" class="auth-menu-item" role="menuitem">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 1-2.1-.27l-.13-.13a2 2 0 0 0-2.83 0l-.31.31a2 2 0 0 0 0 2.83l.13.13a2 2 0 0 1 .27 2.1l-.09.15a2 2 0 0 1-1.74 1H2a2 2 0 0 0-2 2v.44a2 2 0 0 0 2 2h.18a2 2 0 0 1 1.74 1l.09.15a2 2 0 0 1-.27 2.1l-.13.13a2 2 0 0 0 0 2.83l.31.31a2 2 0 0 0 2.83 0l.13-.13a2 2 0 0 1 2.1-.27l.15.09a2 2 0 0 1 1 1.74V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 1 2.1.27l.13.13a2 2 0 0 0 2.83 0l.31-.31a2 2 0 0 0 0-2.83l-.13-.13a2 2 0 0 1-.27-2.1l.09-.15a2 2 0 0 1 1.74-1H22a2 2 0 0 0 2-2v-.44a2 2 0 0 0-2-2h-.18a2 2 0 0 1-1.74-1l-.09-.15a2 2 0 0 1 .27-2.1l.13-.13a2 2 0 0 0 0-2.83l-.31-.31a2 2 0 0 0-2.83 0l-.13.13a2 2 0 0 1-2.1.27l-.15-.09a2 2 0 0 1-1-1.74V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/></svg>
+                Account settings
+              </button>
               <button type="button" id="auth-signout-btn" class="auth-menu-item" role="menuitem">
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
                 Sign out
@@ -90,19 +94,40 @@
 
     <!-- Hero -->
     <section class="hero container">
-      <p class="eyebrow reveal"><span class="eyebrow-spark">✦</span> Free · Optional sign-in · No character quotas</p>
+      <p class="eyebrow reveal"><span class="eyebrow-spark">✦</span> Free account · Synced across devices · No character quotas</p>
       <h1 class="reveal d1">Give your words a <span class="grad-text">voice.</span></h1>
-      <p class="lede reveal d2">Ulrion Voice turns any text into natural, human-like speech in seconds. 41 open-source Kokoro voices plus 300+ Edge Neural voices, instant downloads and no character billing — completely free.</p>
+      <p class="lede reveal d2">Ulrion Voice turns any text into natural, human-like speech in seconds. Sign in free to sync your history and favourites across devices — with 350 neural voices, instant downloads and no character billing.</p>
       <ul class="hero-chips reveal d3">
         <li><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> No character quotas</li>
         <li><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> 350 neural voices · 75+ languages</li>
         <li><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> WAV &amp; MP3 downloads</li>
-        <li><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> No account needed</li>
+        <li><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> History &amp; favourites synced</li>
       </ul>
     </section>
 
+    <!-- Auth gate (shown when signed out) -->
+    <section class="auth-gate container" id="auth-gate" aria-label="Sign in required">
+      <div class="auth-gate-card glass">
+        <div class="auth-gate-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="2.4"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/><circle cx="12" cy="15.5" r="1" fill="currentColor" stroke="none"/></svg>
+        </div>
+        <p class="eyebrow small">Free account</p>
+        <h2>Sign in to use the studio</h2>
+        <p class="auth-gate-copy">Create a free account to generate speech, save favourite voices, and sync your history across devices. It takes a moment — and your scripts/audio are never stored on our server.</p>
+        <div class="auth-gate-actions">
+          <button type="button" class="btn-primary" id="gate-signup-btn">Create free account</button>
+          <button type="button" class="btn-soft" id="gate-signin-btn">Sign in</button>
+        </div>
+        <button type="button" class="btn-google auth-gate-google" id="gate-google-btn">
+          <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.2 6.1 29.4 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.2 6.1 29.4 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.3 35.1 26.8 36 24 36c-5.3 0-9.7-3.4-11.3-8.1l-6.6 5.1C9.6 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+          <span>Continue with Google</span>
+        </button>
+        <p class="auth-gate-note">Free forever · No credit card · Your password never reaches Ulrion Voice</p>
+      </div>
+    </section>
+
     <!-- Studio -->
-    <section class="studio container" id="studio" aria-label="Text to speech studio">
+    <section class="studio container" id="studio" aria-label="Text to speech studio" hidden>
       <div class="studio-card glass">
         <div class="editor">
           <label class="sr-only" for="text">Text to convert to speech</label>
@@ -208,10 +233,16 @@
               <small id="player-meta">English (US) · 0:00 · Cloud server</small>
             </div>
           </div>
-          <button id="btn-download" class="btn-soft" type="button">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>
-            Download <span id="download-label">WAV</span>
-          </button>
+          <div class="player-head-actions">
+            <button id="btn-fav-player" class="btn-soft fav-btn" type="button" aria-pressed="false" title="Save this voice to favourites">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.4-9.3-9A5.5 5.5 0 0 1 12 6.6 5.5 5.5 0 0 1 21.3 12c-2.3 4.6-9.3 9-9.3 9Z"/></svg>
+              <span id="fav-player-label">Favourite</span>
+            </button>
+            <button id="btn-download" class="btn-soft" type="button">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>
+              Download <span id="download-label">WAV</span>
+            </button>
+          </div>
         </div>
 
         <div class="wave-wrap" id="wave-wrap">
@@ -232,7 +263,10 @@
       <!-- Recent generations -->
       <div id="recent" class="recent glass" hidden>
         <div class="recent-head">
-          <span class="control-label">Recent generations</span>
+          <div class="recent-head-left">
+            <span class="control-label">Recent generations</span>
+            <span id="history-sync-badge" class="sync-badge" hidden>Synced</span>
+          </div>
           <button id="btn-clear-recent" class="ghost-btn" type="button">Clear</button>
         </div>
         <ul id="recent-list" class="recent-list"></ul>
@@ -271,8 +305,8 @@
           <span class="feature-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8 7.5 9.5 4.3-1.5 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m9 12 2.2 2.2L15 10.4"/></svg>
           </span>
-          <h3>No account. No nonsense.</h3>
-          <p>Nothing to sign up for and nothing stored. Your text is turned into audio and immediately forgotten by the server.</p>
+          <h3>Private by design</h3>
+          <p>Your account stores only what's needed for sync (favourites and history metadata). Text is turned into audio in memory and never stored on the TTS server; audio stays on your device.</p>
         </article>
       </div>
     </section>
@@ -297,7 +331,7 @@
         <li class="step glass">
           <span class="step-num">03</span>
           <h3>Generate, listen, download</h3>
-          <p>Press Generate for instant playback, then download the WAV or MP3. No account or character quota — just free hosting limits when the cloud server is asleep.</p>
+          <p>Press Generate for instant playback, then download the WAV or MP3. No character quota — just free hosting limits when the cloud server is asleep. Your history and favourites sync to your account.</p>
         </li>
       </ol>
     </section>
@@ -331,11 +365,15 @@
         </details>
         <details class="faq-item glass">
           <summary>Do I need an account to use Ulrion Voice?<span class="plus" aria-hidden="true"></span></summary>
-          <div class="faq-body"><p>No — the studio, all 350 voices and every download work without signing in. Accounts are optional and free: use <b>Continue with Google</b> or an email and password to sign in. Your password is handled entirely by Google Firebase Authentication and never reaches the Ulrion Voice server. You can sign out at any time from the account menu in the top bar.</p></div>
+          <div class="faq-body"><p>Yes — a free account is required to use the studio. This lets Ulrion Voice sync your recent generations and favourite voices across devices. Sign in with <b>Continue with Google</b> or create a free email account in seconds. Your password is handled entirely by Google Firebase Authentication and never reaches the Ulrion Voice server.</p></div>
+        </details>
+        <details class="faq-item glass">
+          <summary>What gets synced across devices?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="faq-body"><p>When you’re signed in, your <b>favourite voices</b> and your <b>recent generation history</b> (text, voice, engine and settings) sync to your account so they’re available when you sign in on another device. The actual audio files stay on the device where they were generated — you can regenerate them from history with one click. You can clear your history at any time.</p></div>
         </details>
         <details class="faq-item glass">
           <summary>Do you store my text or audio?<span class="plus" aria-hidden="true"></span></summary>
-          <div class="faq-body"><p>No. Text is held in memory only while it is being synthesized - with a tiny in-memory cache so identical requests are instant - and is never written to a database, logged with your identity, or shared. Refreshing the page clears everything on the client. If you choose to sign in, Firebase stores only your account basics (email, display name, and Google profile photo if you use Google); your scripts and audio stay private to your browser.</p></div>
+          <div class="faq-body"><p>Audio is never stored on our servers — it’s generated in memory and delivered to your browser. Your text is held in memory only while being synthesized. If you sign in, Firebase stores your account basics (email, display name, Google profile photo if you use Google) and, for sync, your saved favourites and recent generation metadata (text/voice/settings) in your private Firestore account record. You can delete your account and synced data from <b>Account settings</b>.</p></div>
         </details>
         <details class="faq-item glass">
           <summary>Can I use the generated audio commercially?<span class="plus" aria-hidden="true"></span></summary>
@@ -410,6 +448,81 @@
         </button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Account settings dialog -->
+  <dialog id="account-dialog" class="dialog account-dialog" aria-labelledby="account-title">
+    <div id="account-form" class="account-form">
+      <div class="dialog-head">
+        <div class="dialog-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 1-2.1-.27l-.13-.13a2 2 0 0 0-2.83 0l-.31.31a2 2 0 0 0 0 2.83l.13.13a2 2 0 0 1 .27 2.1l-.09.15a2 2 0 0 1-1.74 1H2a2 2 0 0 0-2 2v.44a2 2 0 0 0 2 2h.18a2 2 0 0 1 1.74 1l.09.15a2 2 0 0 1-.27 2.1l-.13.13a2 2 0 0 0 0 2.83l.31.31a2 2 0 0 0 2.83 0l.13-.13a2 2 0 0 1 2.1-.27l.15.09a2 2 0 0 1 1 1.74V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 1 2.1.27l.13.13a2 2 0 0 0 2.83 0l.31-.31a2 2 0 0 0 0-2.83l-.13-.13a2 2 0 0 1-.27-2.1l.09-.15a2 2 0 0 1 1.74-1H22a2 2 0 0 0 2-2v-.44a2 2 0 0 0-2-2h-.18a2 2 0 0 1-1.74-1l-.09-.15a2 2 0 0 1 .27-2.1l.13-.13a2 2 0 0 0 0-2.83l-.31-.31a2 2 0 0 0-2.83 0l-.13.13a2 2 0 0 1-2.1.27l-.15-.09a2 2 0 0 1-1-1.74V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/></svg>
+        </div>
+        <div>
+          <h3 id="account-title">Account settings</h3>
+          <p>Manage your profile, password, and synced data.</p>
+        </div>
+        <button type="button" class="icon-btn" id="btn-account-x" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+
+      <div class="account-profile">
+        <span class="auth-avatar lg" id="account-avatar" aria-hidden="true"></span>
+        <div class="account-profile-meta">
+          <b id="account-name-display"></b>
+          <span id="account-email-display"></span>
+          <em id="account-provider-display" class="account-provider"></em>
+        </div>
+      </div>
+      <div class="auth-menu-verify" id="account-verify-row" hidden>
+        <span>Your email isn’t verified yet. Check your inbox for the link.</span>
+        <button type="button" id="account-resend" class="link-btn">Resend verification email</button>
+      </div>
+
+      <div class="account-section">
+        <label class="field">
+          <span>Display name</span>
+          <input id="account-name-input" type="text" maxlength="60" placeholder="Your name" autocomplete="name">
+        </label>
+        <div class="account-section-actions">
+          <button type="button" class="btn-soft small" id="btn-account-save-name">Save name</button>
+        </div>
+        <p id="account-name-msg" class="server-result" role="status" aria-live="polite" hidden></p>
+      </div>
+
+      <div class="account-section" id="account-password-section">
+        <p class="account-section-title">Change password</p>
+        <label class="field">
+          <span>Current password</span>
+          <input id="account-current-password" type="password" autocomplete="current-password" placeholder="Current password">
+        </label>
+        <label class="field">
+          <span>New password</span>
+          <input id="account-new-password" type="password" autocomplete="new-password" placeholder="At least 6 characters" minlength="6">
+        </label>
+        <div class="account-section-actions">
+          <button type="button" class="btn-soft small" id="btn-account-save-pw">Update password</button>
+        </div>
+        <p id="account-pw-msg" class="server-result" role="status" aria-live="polite" hidden></p>
+      </div>
+
+      <p id="account-google-note" class="account-note" hidden>You're signed in with Google. Your password and sign-in security are managed by your Google account.</p>
+
+      <div class="account-section danger">
+        <p class="account-section-title">Danger zone</p>
+        <p class="account-note">Deleting your account removes your sign-in and synced history/favourites. Audio you already downloaded stays on your device.</p>
+        <div class="account-section-actions">
+          <button type="button" class="btn-danger small" id="btn-account-delete">Delete account</button>
+          <span class="spacer"></span>
+          <button type="button" class="btn-soft small" id="btn-account-signout">Sign out</button>
+        </div>
+        <p id="account-delete-msg" class="server-result" role="status" aria-live="polite" hidden></p>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" id="btn-account-close" class="btn-soft">Close</button>
+      </div>
+    </div>
   </dialog>
 
   <!-- Account dialog -->

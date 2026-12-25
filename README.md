@@ -1,6 +1,6 @@
 # Ulrion Voice — free text to speech, no character quotas
 
-**Ulrion Voice** turns any text into natural, human-like speech in seconds. No sign-up required (Google and email accounts are optional), no character quotas, no watermarks, no credit card.
+**Ulrion Voice** turns any text into natural, human-like speech in seconds. Sign in with a free account (Google or email) to use the studio, save favourite voices, and sync your history across devices. No character quotas, no watermarks, no credit card.
 
 - **Website (GitHub Pages):** https://ayaaneditz0001-glitch.github.io/ulrion-voice/
 - **Source (GitHub):** https://github.com/ayaaneditz0001-glitch/ulrion-voice
@@ -23,7 +23,7 @@ The core model is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apach
 - **Recent generations** — last 6 results kept in memory for the session; replay or download anytime.
 - **Auto-waking backend** — when a sleeping server comes back online, the site shows "waking the server" progress and keeps polling (handles free-tier cold starts).
 - **Bring your own server** — visitors can click the status pill in the top-right to point the site at any Ulrion Voice backend, with an optional API key.
-- **Optional accounts (Firebase Authentication)** — sign in with **Continue with Google** or an email + password, create an account, reset a forgotten password, and sign out from the account menu. The studio, all 350 voices and downloads work without signing in; sessions persist across visits. Passwords never touch the Ulrion Voice server.
+- **Accounts required (Firebase Authentication)** — sign in with **Continue with Google** or an email + password to use the studio. Includes account settings (display name, password change, delete account), **saved favourite voices**, and **synced generation history** across devices (via Firestore). Passwords never touch the Ulrion Voice server.
 - **Accessible, responsive UI** — keyboard friendly (`Ctrl/⌘ + Enter` to generate), focus states, ARIA live regions, works on mobile.
 
 ---
@@ -109,9 +109,9 @@ No build step, no server environment variables, no secret keys in the frontend. 
 
 ---
 
-## Optional accounts (Firebase Authentication)
+## Accounts (Firebase Authentication + Firestore sync)
 
-Sign-in is **optional** — every engine, voice and download works signed out. The account layer uses Google Firebase Authentication from the static frontend (no backend changes, no admin SDK):
+A free account is **required** to use the studio. This enables synced favourites and history across devices. The account layer uses Google Firebase Authentication + Cloud Firestore from the static frontend (no backend changes, no admin SDK):
 
 - **Project:** [`ulrion-voice`](https://console.firebase.google.com/project/ulrion-voice/authentication/providers) (`53395739419`)
 - **Enabled providers:** **Google** and **Email/Password**
