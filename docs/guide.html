@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guide — Ulrion Voice</title>
+  <meta name="description" content="Step-by-step guide for using Ulrion Voice on PC and mobile: sign in, pick a voice, generate speech, save favourites, and manage your account.">
+  <meta name="theme-color" content="#07070c">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/styles.css">
+  <script>window.ULRION_CONFIG = { apiBase: "" };</script>
+  <script src="assets/config.js"></script>
+</head>
+<body>
+  <div class="page-bg" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="grid-lines"></div>
+  </div>
+
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand" href="index.html" aria-label="Ulrion Voice home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="30" height="30"><defs><linearGradient id="lg-brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset=".5" stop-color="#e879f9"/><stop offset="1" stop-color="#fb7185"/></linearGradient></defs><rect width="64" height="64" rx="17" fill="url(#lg-brand)"/><g fill="#fff"><rect x="13" y="25" width="6" height="14" rx="3"/><rect x="23" y="17" width="6" height="30" rx="3"/><rect x="33" y="10" width="6" height="44" rx="3"/><rect x="43" y="21" width="6" height="22" rx="3"/></g></svg>
+        </span>
+        <span class="brand-name">Ulrion Voice</span>
+        <span class="brand-tag">free to use</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="index.html#studio">Studio</a>
+        <a href="guide.html" aria-current="page">Guide</a>
+        <a href="index.html#features">Features</a>
+        <a href="index.html#faq">FAQ</a>
+      </nav>
+
+      <div class="nav-right">
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to light theme" title="Switch theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 1 0 9.8 9.8Z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8"/></svg>
+        </button>
+        <div id="auth-area" class="auth-area" data-auth-state="loading">
+          <button id="auth-signin-btn" class="auth-signin" type="button" aria-label="Sign in" title="Sign in or create a free account" hidden>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+            <span>Sign in</span>
+          </button>
+          <div class="auth-user" id="auth-user" hidden>
+            <button type="button" id="auth-user-btn" class="auth-user-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="auth-menu" aria-label="Account menu" title="Account">
+              <span class="auth-avatar" id="auth-avatar" aria-hidden="true"></span>
+              <span class="auth-user-name" id="auth-user-label"></span>
+              <svg class="chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="auth-menu" id="auth-menu" role="menu" aria-label="Account" hidden>
+              <div class="auth-menu-head">
+                <span class="auth-avatar lg" id="auth-menu-avatar" aria-hidden="true"></span>
+                <div class="auth-menu-id">
+                  <b id="auth-menu-name"></b>
+                  <span id="auth-menu-email"></span>
+                  <em id="auth-menu-provider"></em>
+                </div>
+              </div>
+              <div class="auth-menu-verify" id="auth-verify-row" hidden>
+                <span>Your email isn't verified yet. Check your inbox for the link.</span>
+                <button type="button" id="auth-resend" class="link-btn">Resend verification email</button>
+              </div>
+              <button type="button" id="auth-manage-btn" class="auth-menu-item" role="menuitem">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 1-2.1-.27l-.13-.13a2 2 0 0 0-2.83 0l-.31.31a2 2 0 0 0 0 2.83l.13.13a2 2 0 0 1 .27 2.1l-.09.15a2 2 0 0 1-1.74 1H2a2 2 0 0 0-2 2v.44a2 2 0 0 0 2 2h.18a2 2 0 0 1 1.74 1l.09.15a2 2 0 0 1-.27 2.1l-.13.13a2 2 0 0 0 0 2.83l.31.31a2 2 0 0 0 2.83 0l.13-.13a2 2 0 0 1 2.1-.27l.15.09a2 2 0 0 1 1 1.74V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 1 2.1.27l.13.13a2 2 0 0 0 2.83 0l.31-.31a2 2 0 0 0 0-2.83l-.13-.13a2 2 0 0 1-.27-2.1l.09-.15a2 2 0 0 1 1.74-1H22a2 2 0 0 0 2-2v-.44a2 2 0 0 0-2-2h-.18a2 2 0 0 1-1.74-1l-.09-.15a2 2 0 0 1 .27-2.1l.13-.13a2 2 0 0 0 0-2.83l-.31-.31a2 2 0 0 0-2.83 0l-.13.13a2 2 0 0 1-2.1.27l-.15-.09a2 2 0 0 1-1-1.74V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/></svg>
+                Account settings
+              </button>
+              <button type="button" id="auth-signout-btn" class="auth-menu-item" role="menuitem">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+                Sign out
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <a class="pill pill-status pill-ghost" href="index.html#studio" id="status-pill" aria-label="Open studio">
+          <span class="dot"></span>
+          <span id="status-text">Open studio</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="guide-main">
+    <section class="hero container guide-hero">
+      <p class="eyebrow"><span class="eyebrow-spark">✦</span> Step-by-step guide</p>
+      <h1 class="hero-title">How to use <span class="gradient-word">Ulrion Voice</span></h1>
+      <p class="hero-copy">Everything you need — from sign-in to generating speech, saving favourites, and managing your account. Works on PC and mobile.</p>
+      <div class="hero-ctas">
+        <a href="index.html#studio" class="btn-primary">Open the Studio</a>
+        <a href="#pc-guide" class="btn-ghost">PC guide</a>
+      </div>
+    </section>
+
+    <section class="container guide-section" id="pc-guide">
+      <div class="section-head">
+        <p class="eyebrow">PC / Laptop guide</p>
+        <h2 class="section-title">Use Ulrion Voice on your computer</h2>
+        <p class="section-copy">Follow these steps on Windows, Mac, or Linux using Chrome/Edge/Firefox.</p>
+      </div>
+
+      <div class="guide-steps">
+        <article class="guide-step glass">
+          <div class="guide-step-num">1</div>
+          <div class="guide-step-body">
+            <h3>Open the website and sign in</h3>
+            <p>Go to <b>Ulrion Voice</b> and create a free account. You can sign in with Google or use email + password. This unlocks the studio and syncs your favourites/history across devices.</p>
+            <img class="guide-shot" src="assets/guide/01-signin.png" alt="Ulrion Voice sign-in screen showing the sign-in gate and create account button" loading="lazy">
+          </div>
+        </article>
+
+        <article class="guide-step glass">
+          <div class="guide-step-num">2</div>
+          <div class="guide-step-body">
+            <h3>Pick a voice (and filter by language)</h3>
+            <p>Open the voice picker. Use the <b>search</b> box or the <b>language filter</b> to find a voice quickly. Click the heart icon to save a voice to <b>Favourites</b> (synced to your account).</p>
+            <img class="guide-shot" src="assets/guide/02-voices.png" alt="Voice picker showing search, language filter, and favourite hearts" loading="lazy">
+          </div>
+        </article>
+
+        <article class="guide-step glass">
+          <div class="guide-step-num">3</div>
+          <div class="guide-step-body">
+            <h3>Type text and generate speech</h3>
+            <p>Paste or type your script, choose an engine (Cloud server / In-browser AI / Device voices), adjust speed/pitch, then click <b>Generate</b>. You can download the audio when it's ready.</p>
+            <img class="guide-shot" src="assets/guide/03-studio.png" alt="Ulrion Voice studio with text editor, voice selector, and generate button" loading="lazy">
+          </div>
+        </article>
+
+        <article class="guide-step glass">
+          <div class="guide-step-num">4</div>
+          <div class="guide-step-body">
+            <h3>Use history and account settings</h3>
+            <p>Your recent generations sync to your account (metadata). Open <b>Account settings</b> from the top-right menu to change your name, update password, or delete your account.</p>
+            <img class="guide-shot" src="assets/guide/04-account.png" alt="Account settings dialog with name, password change, and delete account options" loading="lazy">
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="container guide-section">
+      <div class="section-head">
+        <p class="eyebrow">Quick tips</p>
+        <h2 class="section-title">Tips for the best result</h2>
+      </div>
+      <div class="features-grid guide-tips">
+        <div class="feature-card glass">
+          <div class="feature-icon">🌐</div>
+          <h3>If cloud server shows offline</h3>
+          <p>The server may be waking up, or your network/DNS may be blocking the server URL. Try refreshing, switch DNS to 1.1.1.1, or use “In-browser AI”.</p>
+        </div>
+        <div class="feature-card glass">
+          <div class="feature-icon">💜</div>
+          <h3>Save favourites</h3>
+          <p>Click the heart on any voice. Favourites sync to your account and appear at the top of the voice picker.</p>
+        </div>
+        <div class="feature-card glass">
+          <div class="feature-icon">🕘</div>
+          <h3>History sync</h3>
+          <p>Recent generations (text + settings) sync across devices. Audio files stay on the device where they were generated — regenerate from history anytime.</p>
+        </div>
+        <div class="feature-card glass">
+          <div class="feature-icon">🎛️</div>
+          <h3>Speed & pitch</h3>
+          <p>Use sliders to adjust speed and pitch before generating. Cloud and In-browser AI support both; device voices depend on your system.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <div class="footer-brand">Ulrion <span class="gradient-word">Voice</span></div>
+        <p>Free text-to-speech studio. Made by Ayaan.</p>
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Studio</a>
+        <a href="guide.html">Guide</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Auth dialog (same as main page) -->
+  <dialog id="auth-dialog" class="dialog auth-dialog" aria-labelledby="auth-title" aria-describedby="auth-subtitle">
+    <form id="auth-form" class="auth-form" novalidate>
+      <div class="dialog-head">
+        <div class="dialog-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+        </div>
+        <div>
+          <h3 id="auth-title">Sign in to Ulrion Voice</h3>
+          <p id="auth-subtitle">Sign in to use the studio, sync history, and save favourites across devices.</p>
+        </div>
+        <button type="button" class="icon-btn" id="btn-auth-x" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+
+      <div class="auth-tabs" role="tablist" aria-label="Account action">
+        <button type="button" role="tab" aria-selected="true" aria-controls="auth-panel" id="auth-tab-signin" class="auth-tab active" data-mode="signin">Sign in</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="auth-panel" id="auth-tab-signup" class="auth-tab" data-mode="signup">Create account</button>
+      </div>
+
+      <div id="auth-panel" class="auth-panel" role="tabpanel" aria-labelledby="auth-tab-signin">
+        <button type="button" class="btn-google" id="btn-google">
+          <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.2 6.1 29.4 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.2 6.1 29.4 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.3 35.1 26.8 36 24 36c-5.3 0-9.7-3.4-11.3-8.1l-6.6 5.1C9.6 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+          <span>Continue with Google</span>
+        </button>
+
+        <div class="auth-divider" role="separator"><span>or use email</span></div>
+
+        <label class="field" for="auth-email">
+            <span>Email</span>
+            <input id="auth-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" maxlength="254" required>
+          </label>
+          <label class="field" for="auth-password">
+            <span>Password</span>
+            <div class="password-wrap">
+              <input id="auth-password" name="password" type="password" autocomplete="current-password" placeholder="Your password" minlength="6" maxlength="128" required>
+              <button type="button" class="pw-toggle" id="auth-pw-toggle" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
+            <span class="field-note" id="auth-password-hint" hidden>At least 6 characters.</span>
+          </label>
+          <div class="auth-row">
+            <button type="button" id="btn-forgot" class="link-btn">Forgot password?</button>
+          </div>
+          <p id="auth-message" class="server-result" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+          <div class="dialog-actions">
+            <button type="button" id="btn-auth-close" class="btn-soft">Cancel</button>
+            <span class="spacer"></span>
+            <button type="submit" id="btn-auth-submit" class="btn-primary">
+              <span id="auth-submit-label">Sign in</span>
+              <span id="auth-submit-busy" class="btn-busy" hidden><span class="spinner" aria-hidden="true"></span> <span id="auth-busy-text">Working…</span></span>
+            </button>
+          </div>
+        </form>
+        <p class="auth-footnote">Free account. Your password is handled by Firebase — it never reaches Ulrion Voice servers.</p>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Account settings dialog -->
+  <dialog id="account-dialog" class="dialog account-dialog" aria-labelledby="account-title">
+    <div id="account-form" class="account-form">
+      <div class="dialog-head">
+        <div class="dialog-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 1-2.1-.27l-.13-.13a2 2 0 0 0-2.83 0l-.31.31a2 2 0 0 0 0 2.83l.13.13a2 2 0 0 1 .27 2.1l-.09.15a2 2 0 0 1-1.74 1H2a2 2 0 0 0-2 2v.44a2 2 0 0 0 2 2h.18a2 2 0 0 1 1.74 1l.09.15a2 2 0 0 1-.27 2.1l-.13.13a2 2 0 0 0 0 2.83l.31.31a2 2 0 0 0 2.83 0l.13-.13a2 2 0 0 1 2.1-.27l.15.09a2 2 0 0 1 1 1.74V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 1 2.1.27l.13.13a2 2 0 0 0 2.83 0l.31-.31a2 2 0 0 0 0-2.83l-.13-.13a2 2 0 0 1-.27-2.1l.09-.15a2 2 0 0 1 1.74-1H22a2 2 0 0 0 2-2v-.44a2 2 0 0 0-2-2h-.18a2 2 0 0 1-1.74-1l-.09-.15a2 2 0 0 1 .27-2.1l.13-.13a2 2 0 0 0 0-2.83l-.31-.31a2 2 0 0 0-2.83 0l-.13.13a2 2 0 0 1-2.1.27l-.15-.09a2 2 0 0 1-1-1.74V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/></svg>
+        </div>
+        <div>
+          <h3 id="account-title">Account settings</h3>
+          <p>Manage your profile, password, and synced data.</p>
+        </div>
+        <button type="button" class="icon-btn" id="btn-account-x" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="account-profile">
+        <span class="auth-avatar lg" id="account-avatar" aria-hidden="true"></span>
+        <div class="account-profile-meta">
+          <b id="account-name-display"></b>
+          <span id="account-email-display"></span>
+          <em id="account-provider-display" class="account-provider"></em>
+        </div>
+      </div>
+      <div class="auth-menu-verify" id="account-verify-row" hidden>
+        <span>Your email isn't verified yet. Check your inbox for the link.</span>
+        <button type="button" id="account-resend" class="link-btn">Resend verification email</button>
+      </div>
+      <div class="account-section">
+        <label class="field">
+          <span>Display name</span>
+          <input id="account-name-input" type="text" maxlength="60" placeholder="Your name" autocomplete="name">
+        </label>
+        <div class="account-section-actions">
+          <button type="button" class="btn-soft small" id="btn-account-save-name">Save name</button>
+        </div>
+        <p id="account-name-msg" class="server-result" role="status" aria-live="polite" hidden></p>
+      </div>
+      <div class="account-section" id="account-password-section">
+        <p class="account-section-title">Change password</p>
+        <label class="field">
+          <span>Current password</span>
+          <input id="account-current-password" type="password" autocomplete="current-password" placeholder="Current password">
+        </label>
+        <label class="field">
+          <span>New password</span>
+          <input id="account-new-password" type="password" autocomplete="new-password" placeholder="At least 6 characters" minlength="6">
+        </label>
+        <div class="account-section-actions">
+          <button type="button" class="btn-soft small" id="btn-account-save-pw">Update password</button>
+        </div>
+        <p id="account-pw-msg" class="server-result" role="status" aria-live="polite" hidden></p>
+      </div>
+      <p id="account-google-note" class="account-note" hidden>You're signed in with Google. Your password and sign-in security are managed by your Google account.</p>
+      <div class="account-section danger">
+        <p class="account-section-title">Danger zone</p>
+        <p class="account-note">Deleting your account removes your sign-in and synced history/favourites. Audio you already downloaded stays on your device.</p>
+        <div class="account-section-actions">
+          <button type="button" class="btn-danger small" id="btn-account-delete">Delete account</button>
+          <span class="spacer"></span>
+          <button type="button" class="btn-soft small" id="btn-account-signout">Sign out</button>
+        </div>
+        <p id="account-delete-msg" class="server-result" role="status" aria-live="polite" hidden></p>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="btn-account-close" class="btn-soft">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    (function(){
+      var key='ulrion.theme';
+      function apply(t){
+        document.body.setAttribute('data-theme', t);
+        var btn=document.getElementById('theme-toggle');
+        if(btn){ btn.setAttribute('aria-label', t==='light' ? 'Switch to dark theme' : 'Switch to light theme'); btn.title = t==='light' ? 'Switch to dark theme' : 'Switch to light theme'; }
+        var meta=document.querySelector('meta[name="theme-color"]');
+        if(meta) meta.setAttribute('content', t==='light' ? '#f7f4ff' : '#07070c');
+      }
+      var saved='dark';
+      try { saved = localStorage.getItem(key) || 'dark'; } catch(e) {}
+      if(saved!=='light' && saved!=='dark') saved='dark';
+      apply(saved);
+      document.addEventListener('DOMContentLoaded', function(){
+        var btn=document.getElementById('theme-toggle');
+        if(!btn) return;
+        btn.addEventListener('click', function(){
+          var next = (document.body.getAttribute('data-theme')==='light') ? 'dark' : 'light';
+          try { localStorage.setItem(key, next); } catch(e) {}
+          apply(next);
+        });
+      });
+    })();
+  </script>
+  <script type="module" src="assets/auth.js"></script>
+</body>
+</html>

@@ -694,7 +694,7 @@ import {
 
   let authResolved = false;
   const stateTimer = setTimeout(() => {
-    if (!authResolved) { el.area.dataset.authState = 'signed-out'; if (el.signin) el.signin.hidden = false; applyGate(false); }
+    if (!authResolved) { el.area.dataset.authState = 'signed-out'; if (el.signin) el.signin.hidden = false; if (hasGate) applyGate(false); }
   }, 5000);
 
   onAuthStateChanged(auth, (user) => {
