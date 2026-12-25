@@ -1,8 +1,9 @@
 # Ulrion Voice — free text to speech, no character quotas
 
-**Ulrion Voice** turns any text into natural, human-like speech in seconds. No sign-up, no character quotas, no watermarks, no credit card.
+**Ulrion Voice** turns any text into natural, human-like speech in seconds. No sign-up required (Google and email accounts are optional), no character quotas, no watermarks, no credit card.
 
-- **Website (GitHub Pages):** https://ayaaneditz0001-glitch.github.io/vocalis/
+- **Website (GitHub Pages):** https://ayaaneditz0001-glitch.github.io/ulrion-voice/
+- **Source (GitHub):** https://github.com/ayaaneditz0001-glitch/ulrion-voice
 - **Created by Ayaan — portfolio:** https://ayaaneditz0001-glitch.github.io/ayan_portfolio_/
 - **Cloud TTS backend:** a self-hosted FastAPI service in [`backend/`](backend/), currently running free on GitHub Codespaces at https://vocalis-tts-xrvwpx4jpjww36595-7860.app.github.dev (available while the Codespace is running; the site falls back to in-browser AI when it is stopped).
 
@@ -22,6 +23,7 @@ The core model is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apach
 - **Recent generations** — last 6 results kept in memory for the session; replay or download anytime.
 - **Auto-waking backend** — when a sleeping server comes back online, the site shows "waking the server" progress and keeps polling (handles free-tier cold starts).
 - **Bring your own server** — visitors can click the status pill in the top-right to point the site at any Ulrion Voice backend, with an optional API key.
+- **Optional accounts (Firebase Authentication)** — sign in with **Continue with Google** or an email + password, create an account, reset a forgotten password, and sign out from the account menu. The studio, all 350 voices and downloads work without signing in; sessions persist across visits. Passwords never touch the Ulrion Voice server.
 - **Accessible, responsive UI** — keyboard friendly (`Ctrl/⌘ + Enter` to generate), focus states, ARIA live regions, works on mobile.
 
 ---
@@ -29,13 +31,14 @@ The core model is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apach
 ## Repository layout
 
 ```
-vocalis/
+ulrion-voice/
 ├── docs/                  # Static website (GitHub Pages source: main /docs)
-│   ├── index.html         # Markup
+│   ├── index.html         # Markup (studio, FAQ, account dialog)
 │   └── assets/
 │       ├── styles.css     # Styling (dark glassmorphism, violet → pink gradient)
-│       ├── config.js      # apiBase / apiKey for the cloud backend
-│       └── app.js         # Engines, waveform player, history, server dialog
+│       ├── config.js      # apiBase / apiKey + public Firebase web config
+│       ├── app.js         # Engines, waveform player, history, server dialog
+│       └── auth.js        # Optional Google / email-password accounts (Firebase)
 ├── .devcontainer/         # One-click GitHub Codespaces free backend (auto-setup + auto-start)
 │   ├── devcontainer.json
 │   ├── setup.sh
@@ -83,6 +86,12 @@ Any static file server works, e.g. `python -m http.server 5173 --directory docs`
 window.ULRION_CONFIG = window.VOCALIS_CONFIG = {
   apiBase: "http://localhost:7860",
   apiKey: "",
+  firebase: {
+    apiKey: "AIzaSy…",                 // public Firebase web config
+    authDomain: "ulrion-voice.firebaseapp.com",
+    projectId: "ulrion-voice",
+    appId: "1:53395739419:web:…",
+  },
 };
 ```
 
@@ -94,9 +103,25 @@ The site is plain static files in `docs/` and is already configured for GitHub P
 
 1. Push this repository to GitHub.
 2. **Settings → Pages → Build and deployment:** Source **Deploy from a branch**, Branch **main**, folder **/docs** → Save.
-3. Live at `https://<username>.github.io/vocalis/`.
+3. Live at `https://<username>.github.io/ulrion-voice/`.
 
-No build step, no environment variables, no secrets in the frontend. After the backend is live, put its URL in `docs/assets/config.js` (`apiBase`) and push.
+No build step, no server environment variables, no secret keys in the frontend. After the backend is live, put its URL in `docs/assets/config.js` (`apiBase`) and push.
+
+---
+
+## Optional accounts (Firebase Authentication)
+
+Sign-in is **optional** — every engine, voice and download works signed out. The account layer uses Google Firebase Authentication from the static frontend (no backend changes, no admin SDK):
+
+- **Project:** [`ulrion-voice`](https://console.firebase.google.com/project/ulrion-voice/authentication/providers) (`53395739419`)
+- **Enabled providers:** **Google** and **Email/Password**
+- **Authorized domains:** `ayaaneditz0001-glitch.github.io`, `ulrion-voice.firebaseapp.com`, `ulrion-voice.web.app`, `localhost`
+- **Web config:** stored in `docs/assets/config.js` under `firebase` — these values are public by design (access is controlled by authorized domains and Firebase security rules, not by hiding the API key)
+- **What's included:** "Continue with Google" popup (falls back to redirect if popups are blocked), email + password sign-up and sign-in, forgot-password email, post-signup verification email with resend, session persistence, and an account menu with sign-out
+
+Firebase web API keys can be abused for sign-up spam if quotas are not watched — enable **App Check** or Firebase's email-enumeration protection in the console if the site gets popular. To use a different Firebase project, replace the `firebase` block in `docs/assets/config.js` and add your site's domain under **Authentication → Settings → Authorized domains**.
+
+The cloud TTS API itself stays open and unauthenticated; accounts do not gate generation or downloads.
 
 ---
 
@@ -108,7 +133,7 @@ The [`backend/`](backend/) folder is a complete FastAPI + Docker service. The we
 
 This repository ships a ready `.devcontainer/`: creating a Codespace installs the backend, caches the ~136 MB model in the workspace and starts the API on port 7860 on every start.
 
-1. On GitHub open the repo → **Code → Codespaces → Create codespace on main** (or run `gh codespace create -R ayaaneditz0001-glitch/vocalis`). First start takes ~2 minutes.
+1. On GitHub open the repo → **Code → Codespaces → Create codespace on main** (or run `gh codespace create -R ayaaneditz0001-glitch/ulrion-voice`). First start takes ~2 minutes.
 2. Wait for `Ulrion Voice backend starting on port 7860` in the terminal, then open the **Ports** tab → right-click port **7860** → **Port Visibility → Public** (or run `gh codespace ports visibility 7860:public -c <codespace-name>`).
 3. Your API URL is `https://<codespace-name>-7860.app.github.dev`; open `.../health` and confirm `"ready": true`. (Current live instance: `https://vocalis-tts-xrvwpx4jpjww36595-7860.app.github.dev`, codespace name `vocalis-tts-xrvwpx4jpjww36595`, configured in `docs/assets/config.js`.)
 4. Put that URL into `docs/assets/config.js` (`apiBase`) and push.
@@ -212,7 +237,7 @@ Errors use `{"detail": "..."}` with status `401` (bad API key), `422` (invalid i
 
 ## Tech stack
 
-- **Frontend:** vanilla HTML, CSS and JavaScript — no build step, no framework, no tracking. Fonts: Sora + Inter (Google Fonts). Neural in-browser engine: `kokoro-js@1.2.1` via jsDelivr.
+- **Frontend:** vanilla HTML, CSS and JavaScript — no build step, no framework, no analytics or ad tracking. Fonts: Sora + Inter (Google Fonts). Neural in-browser engine: `kokoro-js@1.2.1` via jsDelivr. Optional accounts: Firebase JS SDK `13.5.1` (Auth) via gstatic ES modules.
 - **Backend:** Python 3.12, FastAPI, Uvicorn, `kokoro-onnx==0.6.1` (onnxruntime + espeak-ng phonemizer), `edge-tts==7.4.2` (optional Edge Neural voices), NumPy. Docker image based on `python:3.12-slim`.
 - **Model files:** `kokoro-v1.0.int8.onnx` (~109 MB) and `voices-v1.0.bin` (~27 MB) from the [kokoro-onnx v1.1 release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1).
 
@@ -221,6 +246,7 @@ Errors use `{"detail": "..."}` with status `401` (bad API key), `422` (invalid i
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) model weights — Apache-2.0. Generated speech is yours to use.
 - [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) — MIT.
 - [edge-tts](https://github.com/rany2/edge-tts) — LGPL-3.0 / MIT; unofficial client for Microsoft Edge's online read-aloud voices. Not affiliated with or endorsed by Microsoft; check Microsoft's terms before commercial use.
-- [kokoro-js](https://github.com/hexgrad/kokoro) / Transformers.js — Apache-2.0.
+- [kokoro-js](https://github.com/hexgrad/kokoro) / Transformers.js - Apache-2.0.
+- [Firebase Authentication](https://firebase.google.com/docs/auth) (optional accounts) — Google Firebase JS SDK, Apache-2.0.
 - eSpeak NG phonemizer (bundled via `espeakng-loader`) — GPL-3.0 (used as a separate library).
 - Ulrion Voice application code — MIT (or your preferred license).
