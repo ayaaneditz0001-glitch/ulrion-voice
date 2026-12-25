@@ -10,6 +10,6 @@
  * click the engine status pill in the top-right corner → "Cloud server".
  */
 window.VOCALIS_CONFIG = {
-  apiBase: "",
+  apiBase: "https://vocalis-tts-xrvwpx4jpjww36595-7860.app.github.dev",
   apiKey: "",
 };

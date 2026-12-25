@@ -13,7 +13,7 @@
       "onAutoForward": "notify"
     }
   },
-  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "postCreateCommand": "bash .devcontainer/setup.sh && bash .devcontainer/start.sh",
   "postStartCommand": "bash .devcontainer/start.sh",
   "hostRequirements": {
     "cpus": 2,

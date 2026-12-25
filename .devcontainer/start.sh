@@ -5,7 +5,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [ ! -x .venv/bin/python ]; then
-  bash .devcontainer/setup.sh
+  # On first creation postStartCommand can run before setup finishes; the
+  # postCreateCommand chain (setup.sh && start.sh) will launch the backend.
+  echo "Vocalis .venv not ready yet — skipping auto-start (run .devcontainer/setup.sh first)."
+  exit 0
 fi
 
 # Stop an older instance from a previous start, if any.
