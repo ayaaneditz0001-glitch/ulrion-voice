@@ -3,7 +3,7 @@
 **Vocalis** turns any text into natural, human-like speech in seconds. No sign-up, no character quotas, no watermarks, no credit card.
 
 - **Website (GitHub Pages):** https://ayaaneditz0001-glitch.github.io/vocalis/
-- **Cloud TTS backend:** a self-hosted FastAPI service in [`backend/`](backend/). Deploy it free on GitHub Codespaces (one-click config included), or on Google Cloud Run, Oracle Cloud, Modal, Scaleway or any Docker host, then connect it from the website.
+- **Cloud TTS backend:** a self-hosted FastAPI service in [`backend/`](backend/), currently running free on GitHub Codespaces at https://vocalis-tts-xrvwpx4jpjww36595-7860.app.github.dev (available while the Codespace is running; the site falls back to in-browser AI when it is stopped).
 
 The model is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0) — a compact, open-weight neural TTS model with 82M parameters that sounds great and runs comfortably on a CPU.
 
@@ -109,8 +109,10 @@ This repository ships a ready `.devcontainer/`: creating a Codespace installs th
 
 1. On GitHub open the repo → **Code → Codespaces → Create codespace on main** (or run `gh codespace create -R ayaaneditz0001-glitch/vocalis`). First start takes ~2 minutes.
 2. Wait for `Vocalis backend starting on port 7860` in the terminal, then open the **Ports** tab → right-click port **7860** → **Port Visibility → Public** (or run `gh codespace ports visibility 7860:public -c <codespace-name>`).
-3. Your API URL is `https://<codespace-name>-7860.app.github.dev`; open `.../health` and confirm `"ready": true`.
+3. Your API URL is `https://<codespace-name>-7860.app.github.dev`; open `.../health` and confirm `"ready": true`. (Current live instance: `https://vocalis-tts-xrvwpx4jpjww36595-7860.app.github.dev`, codespace name `vocalis-tts-xrvwpx4jpjww36595`, configured in `docs/assets/config.js`.)
 4. Put that URL into `docs/assets/config.js` (`apiBase`) and push.
+
+The Codespace is already set up and wired into the live site. You can manage it with `gh codespace stop -c vocalis-tts-xrvwpx4jpjww36595` and `gh codespace start -c vocalis-tts-xrvwpx4jpjww36595`.
 
 Free personal accounts include **120 core-hours/month** (60 hours on the default 2-core machine) and 15 GB-month storage. A Codespace stops after its idle timeout (30 min by default, up to 240 min in [Codespaces settings](https://github.com/settings/codespaces)); use `gh codespace stop` / `gh codespace start` or the GitHub UI to manage it. After a restart the forwarded URL is the same and the backend starts automatically. While the Codespace is stopped, the website automatically uses in-browser AI.
 
@@ -181,7 +183,7 @@ Set these in your host's environment (for a Codespace, prefix the start command,
 | `GET` | `/docs` | Swagger UI |
 
 ```bash
-curl -X POST "https://<your-space>.hf.space/api/tts" \
+curl -X POST "https://vocalis-tts-xrvwpx4jpjww36595-7860.app.github.dev/api/tts" \
   -H "Content-Type: application/json" \
   -d '{"text": "Hello from Vocalis!", "voice": "af_heart", "speed": 1.0}' \
   --output speech.wav

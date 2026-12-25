@@ -45,6 +45,8 @@ This folder is a complete **Docker** service (also laid out as a Hugging Face Do
 
 The repository root includes a `.devcontainer/` that installs the backend, caches the model in the workspace and starts it on port 7860. From the GitHub repo choose **Code → Codespaces → Create codespace on main**, then make port **7860** public (`gh codespace ports visibility 7860:public -c <codespace-name>`). The API is at `https://<codespace-name>-7860.app.github.dev`. Free personal accounts include 120 core-hours/month; the Codespace stops after its idle timeout and the site falls back to in-browser AI while it is stopped.
 
+Current live deployment: `https://vocalis-tts-xrvwpx4jpjww36595-7860.app.github.dev` (codespace `vocalis-tts-xrvwpx4jpjww36595`), wired into `docs/assets/config.js`.
+
 See the root [`README.md`](../README.md#deploy-the-cloud-backend-free) for Google Cloud Run, Oracle Cloud Always Free, Modal, Scaleway and other options.
 
 ## Run locally
