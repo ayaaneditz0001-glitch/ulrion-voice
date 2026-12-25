@@ -1,6 +1,11 @@
 {
   "name": "Vocalis TTS Backend",
   "image": "mcr.microsoft.com/devcontainers/python:3.12-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/sshd:1": {
+      "version": "latest"
+    }
+  },
   "forwardPorts": [7860],
   "portsAttributes": {
     "7860": {
