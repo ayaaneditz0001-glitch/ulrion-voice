@@ -14,11 +14,13 @@ short_description: Free, unlimited neural text-to-speech API (Kokoro-82M)
 
 Free, open-source neural text-to-speech API powered by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0) running on CPU via `kokoro-onnx` + FastAPI.
 
-This folder is a ready-to-upload **Hugging Face Docker Space**.
+This folder is a complete **Docker** service (also laid out as a Hugging Face Docker Space).
 
-## Deploy to Hugging Face Spaces (free)
+## Deploy to Hugging Face Spaces (requires PRO for Docker Spaces)
 
-1. Create a free account at [huggingface.co](https://huggingface.co) and a **New Space**:
+> **Heads-up:** Hugging Face now returns HTTP 402 when creating a Docker/Gradio Space on the free CPU tier — a PRO subscription (~$9/mo) is required. The files below still work as-is on a PRO Space.
+
+1. Create a Space at [huggingface.co/new-space](https://huggingface.co/new-space):
    - SDK: **Docker**
    - Hardware: **CPU basic (free)**
    - Visibility: Public
@@ -37,7 +39,13 @@ This folder is a ready-to-upload **Hugging Face Docker Space**.
 
 4. Open the Vocalis website → click the **engine status pill** (top right) → paste that URL → **Save & test**.
 
-> Free Spaces sleep after ~48 h without traffic; the first request after a pause wakes the server (usually under a minute). The website handles this automatically and shows a "waking up" message.
+> A sleeping Space wakes on the first request; the Vocalis website handles this with a progress indicator and retries.
+
+## Free alternative: GitHub Codespaces (no credit card)
+
+The repository root includes a `.devcontainer/` that installs the backend, caches the model in the workspace and starts it on port 7860. From the GitHub repo choose **Code → Codespaces → Create codespace on main**, then make port **7860** public (`gh codespace ports visibility 7860:public -c <codespace-name>`). The API is at `https://<codespace-name>-7860.app.github.dev`. Free personal accounts include 120 core-hours/month; the Codespace stops after its idle timeout and the site falls back to in-browser AI while it is stopped.
+
+See the root [`README.md`](../README.md#deploy-the-cloud-backend-free) for Google Cloud Run, Oracle Cloud Always Free, Modal, Scaleway and other options.
 
 ## Run locally
 

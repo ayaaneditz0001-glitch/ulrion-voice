@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Runs on every Codespace start: launches the FastAPI backend in the background
+# on port 7860, which Codespaces forwards publicly once the port is shared.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [ ! -x .venv/bin/python ]; then
+  bash .devcontainer/setup.sh
+fi
+
+# Stop an older instance from a previous start, if any.
+pkill -f "uvicorn app:app" 2>/dev/null || true
+
+mkdir -p .cache/models
+export MODEL_DIR="$PWD/.cache/models"
+export HOST=0.0.0.0
+export PORT=7860
+
+nohup .venv/bin/python -m uvicorn app:app \
+  --app-dir backend --host 0.0.0.0 --port 7860 \
+  >> /tmp/vocalis-backend.log 2>&1 &
+disown
+
+echo "Vocalis backend starting on port 7860 (logs: /tmp/vocalis-backend.log)"

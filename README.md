@@ -3,7 +3,7 @@
 **Vocalis** turns any text into natural, human-like speech in seconds. No sign-up, no character quotas, no watermarks, no credit card.
 
 - **Website (GitHub Pages):** https://ayaaneditz0001-glitch.github.io/vocalis/
-- **Cloud TTS backend:** a self-hosted FastAPI service in [`backend/`](backend/) that you deploy once (free Hugging Face Docker Space ready), then connect from the website.
+- **Cloud TTS backend:** a self-hosted FastAPI service in [`backend/`](backend/). Deploy it free on GitHub Codespaces (one-click config included), or on Google Cloud Run, Oracle Cloud, Modal, Scaleway or any Docker host, then connect it from the website.
 
 The model is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0) — a compact, open-weight neural TTS model with 82M parameters that sounds great and runs comfortably on a CPU.
 
@@ -35,12 +35,16 @@ vocalis/
 │       ├── styles.css     # Styling (dark glassmorphism, violet → pink gradient)
 │       ├── config.js      # apiBase / apiKey for the cloud backend
 │       └── app.js         # Engines, waveform player, history, server dialog
-├── backend/               # FastAPI TTS server (also a ready HF Docker Space)
+├── .devcontainer/         # One-click GitHub Codespaces free backend (auto-setup + auto-start)
+│   ├── devcontainer.json
+│   ├── setup.sh
+│   └── start.sh
+├── backend/               # FastAPI TTS server (also a Docker image / HF Space layout)
 │   ├── app.py             # API + optional static hosting of ../docs
 │   ├── requirements.txt
 │   ├── Dockerfile         # Bakes the int8 model at build time, port 7860
 │   ├── .dockerignore
-│   └── README.md          # Backend + deployment docs (HF Space front matter)
+│   └── README.md          # Backend + deployment docs
 └── README.md
 ```
 
@@ -97,29 +101,41 @@ No build step, no environment variables, no secrets in the frontend. After the b
 
 ## Deploy the cloud backend (free)
 
-The [`backend/`](backend/) folder is a complete Docker app that deploys to **Hugging Face Spaces** on the free CPU tier. Full instructions live in [`backend/README.md`](backend/README.md).
+The [`backend/`](backend/) folder is a complete FastAPI + Docker service. The website automatically falls back to in-browser AI whenever the cloud server is offline, so the backend URL can be added or changed at any time.
 
-Short version:
+### Option A — GitHub Codespaces (free, no credit card, config included)
 
-1. Create a **Docker** Space at <https://huggingface.co/new-space> (free CPU basic, public).
-2. Upload `backend/Dockerfile`, `app.py`, `requirements.txt`, `README.md`, `.dockerignore` to the Space (web UI drag-and-drop or `hf upload`).
-3. Wait for the first build (~3–5 min). API: `https://<username>-<space-name>.hf.space`.
-4. Put that URL into `docs/assets/config.js`:
+This repository ships a ready `.devcontainer/`: creating a Codespace installs the backend, caches the ~136 MB model in the workspace and starts the API on port 7860 on every start.
 
-   ```js
-   window.VOCALIS_CONFIG = {
-     apiBase: "https://<username>-<space-name>.hf.space",
-     apiKey: "",
-   };
-   ```
+1. On GitHub open the repo → **Code → Codespaces → Create codespace on main** (or run `gh codespace create -R ayaaneditz0001-glitch/vocalis`). First start takes ~2 minutes.
+2. Wait for `Vocalis backend starting on port 7860` in the terminal, then open the **Ports** tab → right-click port **7860** → **Port Visibility → Public** (or run `gh codespace ports visibility 7860:public -c <codespace-name>`).
+3. Your API URL is `https://<codespace-name>-7860.app.github.dev`; open `.../health` and confirm `"ready": true`.
+4. Put that URL into `docs/assets/config.js` (`apiBase`) and push.
 
-   Commit and push. Visitors can still override it from the status pill if needed.
+Free personal accounts include **120 core-hours/month** (60 hours on the default 2-core machine) and 15 GB-month storage. A Codespace stops after its idle timeout (30 min by default, up to 240 min in [Codespaces settings](https://github.com/settings/codespaces)); use `gh codespace stop` / `gh codespace start` or the GitHub UI to manage it. After a restart the forwarded URL is the same and the backend starts automatically. While the Codespace is stopped, the website automatically uses in-browser AI.
 
-Free Spaces sleep after a period without traffic; the first request wakes them and the website handles this with a progress indicator and retries. Any Docker host (VPS, Render, Koyeb, Railway) works as well — see `backend/README.md`.
+### Option B — Other free or nearly-free hosts
+
+| Host | Free offer | Card required? | Notes |
+| --- | --- | --- | --- |
+| Hugging Face Docker Space | Free CPU tier | No | ⚠️ New Docker/Gradio Spaces on free CPU now return HTTP 402 and require PRO (~$9/mo). `backend/` still works as-is on a PRO Space. |
+| Google Cloud Run | 180k vCPU-s + 360k GiB-s + 2M requests per month | Yes (billing account) | Bakes the model into the image and scales to zero. Requests over the free tier are billed. |
+| Oracle Cloud Always Free | ARM Ampere A1 VM (up to 4 OCPU / 24 GB RAM) | Yes (verification) | Best truly permanent free VM, but ARM capacity can be hard to get. |
+| Modal Starter | $30/month in free compute credits | Yes (payment method on file) | Serverless FastAPI via `@modal.asgi_app()`; usage beyond the credits is billed. |
+| Scaleway Serverless Containers | 400k GB-s + 200k vCPU-s per month | Verification may be required | About 55 hours/month at 1 vCPU / 2 GB, scale-to-zero. |
+| Render Free | 512 MB / 0.1 CPU web service | No | Spins down after 15 min. 0.1 CPU / 512 MB is likely too slow or out of memory for Kokoro. |
+| Your own PC + tunnel | `cloudflared` quick tunnel or ngrok | No | Free, but the PC must stay on; a quick-tunnel URL changes each restart. |
+
+The [`backend/`](backend/) folder also builds as a normal Docker image for any VPS, Fly.io, Railway or paid host:
+
+```bash
+docker build -t vocalis-tts backend
+docker run --rm -p 7860:7860 vocalis-tts
+```
 
 ### Optional hardening
 
-Set these in the Space's **Settings → Variables and secrets** (or your host's environment):
+Set these in your host's environment (for a Codespace, prefix the start command, e.g. `API_KEY=... bash .devcontainer/start.sh`):
 
 | Variable | Purpose |
 | --- | --- |

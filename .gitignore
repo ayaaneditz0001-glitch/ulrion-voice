@@ -16,6 +16,7 @@ backend/models/
 .env
 .env.*
 *.log
+.cache/
 
 # OS / editors
 .DS_Store
