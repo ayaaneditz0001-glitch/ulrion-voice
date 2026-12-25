@@ -361,6 +361,17 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .voice-pop::-webkit-scrollbar { width: 8px; }
 .voice-pop::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 99px; border: 2px solid transparent; background-clip: content-box; }
 .voice-group + .voice-group { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.voice-group[hidden], .voice-item[hidden] { display: none; }
+.voice-search { position: sticky; top: -10px; z-index: 3; margin: 0 0 6px; padding: 2px 0 8px; background: rgba(15, 15, 25, 0.98); }
+.voice-search input {
+  width: 100%; box-sizing: border-box; padding: 9px 12px;
+  border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.045); color: var(--text);
+  font: 500 0.86rem var(--font-body); outline: none;
+}
+.voice-search input::placeholder { color: var(--muted); }
+.voice-search input:focus { border-color: rgba(167, 139, 250, 0.55); box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15); }
+.voice-empty-filter { padding: 18px 12px; text-align: center; color: var(--muted); font-size: 0.88rem; }
 .voice-group-title {
   position: sticky; top: -10px; z-index: 2;
   display: flex; align-items: center; gap: 8px;

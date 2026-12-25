@@ -105,7 +105,7 @@
     generate: $('#btn-generate'), genIdle: $('#btn-generate .gen-idle'), genBusy: $('#btn-generate .gen-busy'), genBusyText: $('#gen-busy-text'),
     cancel: $('#btn-cancel'), hint: $('#gen-hint'),
     alert: $('#alert'), alertText: $('#alert-text'),
-    playerCard: $('#player-card'), playerAvatar: $('#player-avatar'), playerVoice: $('#player-voice'), playerMeta: $('#player-meta'), download: $('#btn-download'),
+    playerCard: $('#player-card'), playerAvatar: $('#player-avatar'), playerVoice: $('#player-voice'), playerMeta: $('#player-meta'), download: $('#btn-download'), downloadLabel: $('#download-label'),
     waveWrap: $('#wave-wrap'), waveCanvas: $('#wave'), playBtn: $('#btn-play'), iconPlay: $('#icon-play'), iconPause: $('#icon-pause'),
     timeCurrent: $('#time-current'), seek: $('#seek'), timeTotal: $('#time-total'),
     recent: $('#recent'), recentList: $('#recent-list'), clearRecent: $('#btn-clear-recent'),
@@ -147,6 +147,7 @@
     serverStatus: 'checking',      // unconfigured | checking | loading | online | offline
     serverInfo: null,
     voices: { cloud: [], neural: NEURAL_VOICES, device: [] },
+    voiceQuery: '',
     voice: {
       cloud: store.get('vocalis.voice.cloud', 'af_heart'),
       neural: store.get('vocalis.voice.neural', 'af_heart'),
@@ -484,7 +485,9 @@
     el.voiceName.textContent = v.name;
     el.voiceSub.textContent = v.kind === 'device'
       ? `${v.language_name} · System voice`
-      : `${v.language_name} · ${v.gender === 'female' ? 'Female' : 'Male'}`;
+      : v.kind === 'edge'
+        ? `${v.language_name} · Edge Neural`
+        : `${v.language_name} · ${v.gender === 'female' ? 'Female' : 'Male'}`;
   }
 
   function renderVoicePopover() {
@@ -508,11 +511,32 @@
 
     const groups = new Map();
     list.forEach((v) => {
-      if (!groups.has(v.language)) groups.set(v.language, { flag: v.flag, name: v.language_name, items: [] });
-      groups.get(v.language).items.push(v);
+      const key = v.group || v.language;
+      if (!groups.has(key)) groups.set(key, { flag: v.group_flag || v.flag, name: v.group_name || v.language_name, items: [] });
+      groups.get(key).items.push(v);
     });
 
     const frag = document.createDocumentFragment();
+    let filterInput = null;
+    let noResults = null;
+    if (list.length > 24) {
+      const searchWrap = document.createElement('div');
+      searchWrap.className = 'voice-search';
+      filterInput = document.createElement('input');
+      filterInput.type = 'search';
+      filterInput.autocomplete = 'off';
+      filterInput.spellcheck = false;
+      filterInput.placeholder = `Search ${list.length} voices — name, accent, language…`;
+      filterInput.setAttribute('aria-label', 'Search voices');
+      filterInput.value = state.voiceQuery || '';
+      searchWrap.append(filterInput);
+      el.voicePop.append(searchWrap);
+      noResults = document.createElement('div');
+      noResults.className = 'voice-empty-filter';
+      noResults.hidden = true;
+      noResults.textContent = 'No voices match that search.';
+      el.voicePop.append(noResults);
+    }
     groups.forEach((group) => {
       const section = document.createElement('div');
       section.className = 'voice-group';
@@ -539,6 +563,8 @@
         btn.setAttribute('role', 'option');
         btn.setAttribute('aria-selected', selected ? 'true' : 'false');
         btn.dataset.voiceId = v.id;
+        btn.dataset.search = [v.name, v.language_name, v.group_name || '', v.provider || '', v.gender].join(' ').toLowerCase();
+        btn.title = `${v.name} — ${v.language_name}${v.provider ? ' · ' + v.provider : ''}`;
 
         const av = document.createElement('span');
         av.className = 'voice-avatar';
@@ -559,7 +585,10 @@
         }
         const sub = document.createElement('span');
         sub.className = 'vi-sub';
-        sub.textContent = v.kind === 'device' ? 'System voice' : (v.gender === 'female' ? 'Female' : 'Male');
+        const genderText = v.gender === 'female' ? 'Female' : 'Male';
+        sub.textContent = v.kind === 'device'
+          ? 'System voice'
+          : v.kind === 'edge' ? `${genderText} · Edge Neural` : genderText;
         meta.append(nm, sub);
 
         const check = document.createElement('span');
@@ -574,6 +603,27 @@
       frag.append(section);
     });
     el.voicePop.append(frag);
+
+    if (filterInput) {
+      const applyFilter = () => {
+        state.voiceQuery = filterInput.value;
+        const terms = filterInput.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        let shown = 0;
+        $$('.voice-group', el.voicePop).forEach((section) => {
+          let any = false;
+          $$('.voice-item', section).forEach((item) => {
+            const hay = item.dataset.search || '';
+            const match = !terms.length || terms.every((t) => hay.indexOf(t) >= 0);
+            item.hidden = !match;
+            if (match) { any = true; shown++; }
+          });
+          section.hidden = !any;
+        });
+        if (noResults) noResults.hidden = shown > 0;
+      };
+      filterInput.addEventListener('input', applyFilter);
+      applyFilter();
+    }
   }
 
   function toggleVoicePopover(force) {
@@ -586,6 +636,7 @@
       const sel = el.voicePop.querySelector('.voice-item.selected');
       if (sel) el.voicePop.scrollTop = Math.max(0, sel.offsetTop - 90);
     } else {
+      state.voiceQuery = '';
       el.voicePop.hidden = true;
       el.voiceBtn.setAttribute('aria-expanded', 'false');
     }
@@ -952,7 +1003,7 @@
   }
 
   function publicVoice(v) {
-    return { id: v.id, name: v.name, language_name: v.language_name, language: v.language, flag: v.flag, gender: v.gender, kind: v.kind };
+    return { id: v.id, name: v.name, language_name: v.language_name, language: v.language, flag: v.flag, gender: v.gender, kind: v.kind, provider: v.provider };
   }
 
   /* ============================================================================
@@ -1131,7 +1182,9 @@
     el.playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
     const canDownload = Player.mode === 'audio' && !!(Player.item && Player.item.blob);
     el.download.disabled = !canDownload;
-    el.download.title = canDownload ? 'Download this generation as a WAV file' : 'Device voices can’t be downloaded — use Cloud server or In-browser AI';
+    const dlFmt = Player.item && Player.item.blob && /mpeg|mp3/i.test(Player.item.blob.type || '') ? 'MP3' : 'WAV';
+    if (el.downloadLabel) el.downloadLabel.textContent = dlFmt;
+    el.download.title = canDownload ? `Download this generation as ${dlFmt === 'MP3' ? 'an' : 'a'} ${dlFmt} file` : 'Device voices can’t be downloaded — use Cloud server or In-browser AI';
     renderHistory();
   }
 
@@ -1354,13 +1407,15 @@
     const pad = (n) => String(n).padStart(2, '0');
     const slug = (item.text || 'speech').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').slice(0, 4).join('-') || 'speech';
     const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    const isMp3 = /mpeg|mp3/i.test((item.blob && item.blob.type) || '');
+    const ext = isMp3 ? 'mp3' : 'wav';
     const a = document.createElement('a');
     a.href = item.url;
-    a.download = `vocalis-${slug}-${stamp}.wav`;
+    a.download = `vocalis-${slug}-${stamp}.${ext}`;
     document.body.appendChild(a);
     a.click();
     a.remove();
-    showToast('Downloading WAV…');
+    showToast(isMp3 ? 'Downloading MP3…' : 'Downloading WAV…');
   }
 
   function renderHistory() {
@@ -1402,8 +1457,8 @@
         const dl = document.createElement('button');
         dl.type = 'button';
         dl.className = 'icon-btn ri-dl';
-        dl.setAttribute('aria-label', 'Download WAV');
-        dl.title = 'Download WAV';
+        dl.setAttribute('aria-label', 'Download audio');
+        dl.title = 'Download audio';
         dl.innerHTML = ICON_DOWNLOAD_SM;
         dl.addEventListener('click', () => downloadItem(item));
         actions.append(dl);

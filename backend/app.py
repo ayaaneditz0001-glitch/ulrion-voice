@@ -12,7 +12,14 @@ GET  /               Vocalis website when ../docs exists, else API info
 GET  /api/info       Service info (always JSON)
 GET  /health         Readiness probe (used by the website to detect the server)
 GET  /api/voices     Available voices + languages
-POST /api/tts        {"text": "...", "voice": "af_heart", "speed": 1.0} -> audio/wav
+POST /api/tts        {"text": "...", "voice": "af_heart", "speed": 1.0} -> audio/wav (or audio/mpeg for Edge voices)
+
+Voices
+------
+* Kokoro-82M voices (41, Apache-2.0) are synthesized locally by this server.
+* When EDGE_TTS_ENABLED is on (default), ~300 Microsoft Edge Neural voices
+  ("edge:en-US-AvaNeural", ...) are also listed and synthesized through the
+  unofficial edge-tts client. Set EDGE_TTS_ENABLED=0 to serve Kokoro only.
 
 Environment variables
 ---------------------
@@ -27,6 +34,8 @@ API_KEY              Optional shared secret; when set, clients must send
 ALLOWED_ORIGINS      Comma separated list of allowed CORS origins (default: *)
 MAX_CONCURRENCY      Parallel synthesis workers (default: 1, best for CPU)
 CACHE_SIZE           Number of recent generations kept in memory (default: 16)
+EDGE_TTS_ENABLED     Add Microsoft Edge Neural voices via edge-tts (default: 1)
+EDGE_TTS_TIMEOUT     Seconds to wait for an Edge voice (default: 45)
 STATIC_DIR           Optional folder with a static frontend to serve at /
 """
 from __future__ import annotations
@@ -36,6 +45,7 @@ import hashlib
 import io
 import logging
 import os
+import re
 import threading
 import time
 import urllib.request
@@ -73,7 +83,9 @@ ALLOWED_ORIGINS = [
 ]
 MAX_CONCURRENCY = max(1, int(os.getenv("MAX_CONCURRENCY", "1")))
 CACHE_SIZE = max(0, int(os.getenv("CACHE_SIZE", "16")))
-EXPOSE_HEADERS = "X-Duration-Seconds, X-Generation-Time, X-Voice, X-Cached, Retry-After"
+EDGE_TTS_ENABLED = os.getenv("EDGE_TTS_ENABLED", "1").strip().lower() not in {"0", "false", "no", "off"}
+EDGE_TTS_TIMEOUT = max(5.0, float(os.getenv("EDGE_TTS_TIMEOUT", "45")))
+EXPOSE_HEADERS = "X-Duration-Seconds, X-Generation-Time, X-Voice, X-Cached, X-Audio-Format, Retry-After"
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO").upper(),
@@ -125,9 +137,167 @@ def build_voice_catalogue(available: list[str]) -> list[dict[str, Any]]:
                     "language_name": lang["name"],
                     "flag": lang["flag"],
                     "top": vid in TOP_VOICES,
+                    "kind": "kokoro",
+                    "provider": "Kokoro",
                 }
             )
     return catalogue
+
+
+# --------------------------------------------------------------------------- #
+# Optional: Microsoft Edge Neural voices (via the open-source edge-tts client)
+# --------------------------------------------------------------------------- #
+EDGE_PREFIX = "edge:"
+# A curated set of the most natural / multilingual "Neural" voices per language.
+EDGE_TOP_VOICES = {
+    "en-US-AvaMultilingualNeural", "en-US-AndrewMultilingualNeural",
+    "en-US-EmmaMultilingualNeural", "en-US-BrianMultilingualNeural",
+    "en-US-AvaNeural", "en-US-AndrewNeural", "en-US-EmmaNeural", "en-US-BrianNeural",
+    "en-US-AriaNeural", "en-US-GuyNeural", "en-US-JennyNeural",
+    "en-GB-HollieNeural", "en-GB-OliverNeural",
+    "en-AU-WilliamMultilingualNeural", "en-AU-NatashaNeural",
+    "en-IN-NeerjaExpressiveNeural", "en-IN-PrabhatNeural",
+    "en-CA-ClaraNeural", "en-CA-LiamNeural",
+    "es-ES-XimenaNeural", "es-ES-ElviraNeural", "es-ES-AlvaroNeural",
+    "es-MX-DaliaNeural", "es-MX-JorgeNeural",
+    "fr-FR-YvetteNeural", "fr-FR-YvesNeural", "fr-CA-SylvieNeural", "fr-CA-AntoineNeural",
+    "de-DE-TanjaNeural", "de-DE-ChristophNeural",
+    "it-IT-IsabellaNeural", "it-IT-DiegoNeural",
+    "pt-BR-FranciscaNeural", "pt-BR-AntonioNeural", "pt-PT-RaquelNeural", "pt-PT-DuarteNeural",
+    "hi-IN-SwaraNeural", "hi-IN-MadhurNeural",
+    "zh-CN-XiaoxiaoNeural", "zh-CN-XiaoyiNeural", "zh-CN-YunxiNeural",
+    "zh-CN-YunjianNeural", "zh-CN-YunyangNeural",
+    "zh-HK-HiuMaanNeural", "zh-TW-HsiaoChenNeural",
+    "ja-JP-NanamiNeural", "ja-JP-KeitaNeural",
+    "ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural",
+    "ar-SA-ZariyahNeural", "ar-SA-HamedNeural", "ar-EG-SalmaNeural",
+    "ru-RU-SvetlanaNeural", "ru-RU-DmitryNeural",
+    "tr-TR-EmelNeural", "tr-TR-AhmetNeural",
+    "nl-NL-FennaNeural", "nl-NL-MaartenNeural",
+    "pl-PL-ZofiaNeural", "pl-PL-MarekNeural",
+    "id-ID-GadisNeural", "id-ID-ArdiNeural",
+    "vi-VN-HoaiMyNeural", "vi-VN-NamMinhNeural",
+    "th-TH-PremwadeeNeural", "th-TH-NiwatNeural",
+    "uk-UA-PolinaNeural", "uk-UA-OstapNeural",
+    "sv-SE-SofieNeural", "sv-SE-MattiasNeural",
+}
+EDGE_LANG_NAMES = {
+    "af": "Afrikaans", "am": "Amharic", "ar": "Arabic", "az": "Azerbaijani",
+    "bg": "Bulgarian", "bn": "Bengali", "bs": "Bosnian", "ca": "Catalan",
+    "cs": "Czech", "cy": "Welsh", "da": "Danish", "de": "German",
+    "el": "Greek", "en": "English", "es": "Spanish", "et": "Estonian",
+    "fa": "Persian", "fi": "Finnish", "fil": "Filipino", "fr": "French",
+    "ga": "Irish", "gl": "Galician", "gu": "Gujarati", "he": "Hebrew",
+    "hi": "Hindi", "hr": "Croatian", "hu": "Hungarian", "id": "Indonesian",
+    "is": "Icelandic", "it": "Italian", "iu": "Inuktitut", "ja": "Japanese",
+    "jv": "Javanese", "ka": "Georgian", "kk": "Kazakh", "km": "Khmer",
+    "kn": "Kannada", "ko": "Korean", "lo": "Lao", "lt": "Lithuanian",
+    "lv": "Latvian", "mk": "Macedonian", "ml": "Malayalam", "mn": "Mongolian",
+    "mr": "Marathi", "ms": "Malay", "mt": "Maltese", "my": "Burmese",
+    "nb": "Norwegian", "ne": "Nepali", "nl": "Dutch", "pl": "Polish",
+    "ps": "Pashto", "pt": "Portuguese", "ro": "Romanian", "ru": "Russian",
+    "si": "Sinhala", "sk": "Slovak", "sl": "Slovenian", "so": "Somali",
+    "sq": "Albanian", "sr": "Serbian", "su": "Sundanese", "sv": "Swedish",
+    "sw": "Swahili", "ta": "Tamil", "te": "Telugu", "th": "Thai",
+    "tr": "Turkish", "uk": "Ukrainian", "ur": "Urdu", "uz": "Uzbek",
+    "vi": "Vietnamese", "zh": "Chinese", "zu": "Zulu",
+}
+EDGE_LANG_FLAGS = {
+    "af": "🇿🇦", "am": "🇪🇹", "ar": "🇸🇦", "az": "🇦🇿", "bg": "🇧🇬", "bn": "🇧🇩",
+    "bs": "🇧🇦", "ca": "🇪🇸", "cs": "🇨🇿", "cy": "🇬🇧", "da": "🇩🇰", "de": "🇩🇪",
+    "el": "🇬🇷", "en": "🌐", "es": "🌐", "et": "🇪🇪", "fa": "🇮🇷", "fi": "🇫🇮",
+    "fil": "🇵🇭", "fr": "🌐", "ga": "🇮🇪", "gl": "🇪🇸", "gu": "🇮🇳", "he": "🇮🇱",
+    "hi": "🇮🇳", "hr": "🇭🇷", "hu": "🇭🇺", "id": "🇮🇩", "is": "🇮🇸", "it": "🇮🇹",
+    "iu": "🇨🇦", "ja": "🇯🇵", "jv": "🇮🇩", "ka": "🇬🇪", "kk": "🇰🇿", "km": "🇰🇭",
+    "kn": "🇮🇳", "ko": "🇰🇷", "lo": "🇱🇦", "lt": "🇱🇹", "lv": "🇱🇻", "mk": "🇲🇰",
+    "ml": "🇮🇳", "mn": "🇲🇳", "mr": "🇮🇳", "ms": "🇲🇾", "mt": "🇲🇹", "my": "🇲🇲",
+    "nb": "🇳🇴", "ne": "🇳🇵", "nl": "🇳🇱", "pl": "🇵🇱", "ps": "🇦🇫", "pt": "🌐",
+    "ro": "🇷🇴", "ru": "🇷🇺", "si": "🇱🇰", "sk": "🇸🇰", "sl": "🇸🇮", "so": "🇸🇴",
+    "sq": "🇦🇱", "sr": "🇷🇸", "su": "🇮🇩", "sv": "🇸🇪", "sw": "🇰🇪", "ta": "🇮🇳",
+    "te": "🇮🇳", "th": "🇹🇭", "tr": "🇹🇷", "uk": "🇺🇦", "ur": "🇵🇰", "uz": "🇺🇿",
+    "vi": "🇻🇳", "zh": "🇨🇳", "zu": "🇿🇦",
+}
+
+
+def _region_flag(region: str) -> str:
+    if len(region) == 2 and region.isalpha():
+        return "".join(chr(0x1F1E6 + ord(ch) - 65) for ch in region.upper())
+    return ""
+
+
+def _edge_locale_parts(locale: str) -> tuple[str, str, str]:
+    """Split an Edge locale such as en-US, zh-CN-liaoning or iu-Cans-CA."""
+    parts = locale.split("-")
+    lang = parts[0].lower()
+    region, variant = "", ""
+    if len(parts) >= 2:
+        if len(parts[1]) == 4 and parts[1].isalpha():  # script subtag
+            variant = parts[1]
+            region = parts[2] if len(parts) >= 3 else ""
+        else:
+            region = parts[1]
+            if len(parts) >= 3:
+                variant = parts[2]
+    return lang, region.upper(), variant
+
+
+def build_edge_catalogue(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Turn edge_tts.list_voices() output into Vocalis voice metadata."""
+    catalogue: list[dict[str, Any]] = []
+    for item in raw:
+        short = str(item.get("ShortName") or "").strip()
+        if not short:
+            continue
+        locale = str(item.get("Locale") or "-".join(short.split("-")[:2]))
+        lang, region, variant = _edge_locale_parts(locale)
+        group_name = EDGE_LANG_NAMES.get(lang, lang.upper())
+        group_flag = EDGE_LANG_FLAGS.get(lang) or _region_flag(region) or "🌐"
+        if variant and variant.lower() in {"cans", "latn"}:
+            tag = "-".join(p for p in (variant, region) if p)
+        elif variant:
+            tag = f"{region}-{variant}" if region else variant
+        else:
+            tag = region
+        display = f"{group_name} ({tag})" if tag else group_name
+
+        voice_part = short.split("-")[-1]
+        name = re.sub(r"Neural$", "", voice_part)
+        name = re.sub(r"(Multilingual|Expressive)$", r" \1", name) or voice_part
+        gender = "female" if str(item.get("Gender", "")).lower().startswith("female") else "male"
+        catalogue.append(
+            {
+                "id": EDGE_PREFIX + short,
+                "name": name,
+                "gender": gender,
+                "language": locale.lower(),
+                "language_name": display,
+                "flag": _region_flag(region) or group_flag,
+                "group": lang,
+                "group_name": group_name,
+                "group_flag": group_flag,
+                "top": short in EDGE_TOP_VOICES,
+                "kind": "edge",
+                "provider": "Edge Neural",
+            }
+        )
+    # Group by language; surface the curated "Top" voices first in each group.
+    catalogue.sort(
+        key=lambda v: (
+            v["group"],
+            v["language"],
+            not v["top"],
+            v["gender"] != "female",
+            v["name"],
+        )
+    )
+    return catalogue
+
+
+async def _fetch_edge_voices() -> list[dict[str, Any]]:
+    import edge_tts
+
+    raw = await asyncio.wait_for(edge_tts.list_voices(), timeout=20)
+    return build_edge_catalogue(raw)
 
 
 # --------------------------------------------------------------------------- #
@@ -141,11 +311,12 @@ state: dict[str, Any] = {
     "load_seconds": None,
     "started_at": time.time(),
     "model_file": MODEL_FILE,
+    "edge_count": 0,
 }
 voices: list[dict[str, Any]] = []
 voice_ids: set[str] = set()
 executor = ThreadPoolExecutor(max_workers=MAX_CONCURRENCY, thread_name_prefix="tts")
-cache: "OrderedDict[str, tuple[bytes, float]]" = OrderedDict()
+cache: "OrderedDict[str, tuple[bytes, Optional[float]]]" = OrderedDict()
 state_lock = threading.Lock()
 
 
@@ -199,19 +370,45 @@ def _load_model() -> None:
         if not catalogue:
             raise RuntimeError("The voices file did not contain any supported voices.")
 
+        # Edge Neural voices are optional: if the unofficial service is down or
+        # edge-tts is not installed, Kokoro voices still work normally.
+        all_voices = list(catalogue)
+        edge_count = 0
+        if EDGE_TTS_ENABLED:
+            edge_t0 = time.time()
+            try:
+                edge_catalogue = asyncio.run(_fetch_edge_voices())
+                if edge_catalogue:
+                    all_voices.extend(edge_catalogue)
+                    edge_count = len(edge_catalogue)
+                    log.info(
+                        "Edge neural voices ready — %d voices in %.1fs",
+                        edge_count,
+                        time.time() - edge_t0,
+                    )
+            except Exception as exc:  # noqa: BLE001
+                log.warning(
+                    "Edge neural voices unavailable — serving Kokoro voices only (%s: %s)",
+                    type(exc).__name__,
+                    exc,
+                )
+
         with state_lock:
             state["kokoro"] = kokoro
-            voices[:] = catalogue
+            voices[:] = all_voices
             voice_ids.clear()
-            voice_ids.update(v["id"] for v in catalogue)
+            voice_ids.update(v["id"] for v in all_voices)
+            state["edge_count"] = edge_count
             state["status"] = "ready"
             state["loaded_at"] = time.time()
             state["load_seconds"] = round(time.time() - t0, 2)
         log.info(
-            "Model ready in %.1fs — %d voices across %d languages",
+            "Model ready in %.1fs — %d voices across %d languages (%d Kokoro + %d Edge)",
             state["load_seconds"],
+            len(all_voices),
+            len({v.get("group") or v.get("language") for v in all_voices}),
             len(catalogue),
-            len(LANGUAGES),
+            edge_count,
         )
     except Exception as exc:  # noqa: BLE001
         log.exception("Failed to load the Kokoro model")
@@ -248,9 +445,9 @@ app.add_middleware(
 
 class TTSRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=MAX_TEXT_LENGTH)
-    voice: str = Field("af_heart", max_length=40)
+    voice: str = Field("af_heart", max_length=80)
     speed: float = Field(1.0, ge=0.5, le=2.0)
-    lang: Optional[str] = Field(None, max_length=10, description="Optional language override")
+    lang: Optional[str] = Field(None, max_length=10, description="Optional language override (Kokoro voices)")
 
 
 def _check_api_key(request: Request) -> None:
@@ -306,7 +503,41 @@ def _synthesize(kokoro: Any, text: str, voice: str, speed: float, lang: str) -> 
     return buf.getvalue(), duration
 
 
+def _edge_rate(speed: float) -> str:
+    """Map Vocalis speed (0.5–2.0×) to edge-tts's relative rate string."""
+    pct = max(-50, min(100, int(round((speed - 1.0) * 100))))
+    return f"{pct:+d}%"
+
+
+async def _synthesize_edge(text: str, short_name: str, speed: float) -> tuple[bytes, None]:
+    """Stream MP3 audio from Microsoft's Edge read-aloud service via edge-tts."""
+    try:
+        import edge_tts
+    except ImportError as exc:  # pragma: no cover - optional dependency
+        raise RuntimeError("edge-tts is not installed on this server.") from exc
+
+    communicate = edge_tts.Communicate(text, short_name, rate=_edge_rate(speed))
+    chunks: list[bytes] = []
+
+    async def _collect() -> None:
+        async for chunk in communicate.stream():
+            if chunk.get("type") == "audio" and chunk.get("data"):
+                chunks.append(chunk["data"])
+
+    try:
+        await asyncio.wait_for(_collect(), timeout=EDGE_TTS_TIMEOUT)
+    except asyncio.TimeoutError as exc:
+        raise RuntimeError("The Edge neural voice timed out. Please try again.") from exc
+    data = b"".join(chunks)
+    if not data:
+        raise RuntimeError("The Edge neural voice returned no audio. Try another voice.")
+    return data, None
+
+
 def _service_info() -> dict[str, Any]:
+    model = "Kokoro-82M (Apache-2.0)"
+    if state.get("edge_count"):
+        model += f" + {state['edge_count']} Microsoft Edge Neural voices (unofficial edge-tts client)"
     return {
         "name": "Vocalis TTS API",
         "version": VERSION,
@@ -317,7 +548,8 @@ def _service_info() -> dict[str, Any]:
             "voices": "GET /api/voices",
             "speak": "POST /api/tts  {\"text\": \"...\", \"voice\": \"af_heart\", \"speed\": 1.0}",
         },
-        "model": "Kokoro-82M (Apache-2.0)",
+        "model": model,
+        "providers": ["Kokoro-82M"] + (["Microsoft Edge Neural (edge-tts)"] if state.get("edge_count") else []),
     }
 
 
@@ -338,16 +570,20 @@ def api_info() -> dict[str, Any]:
 @app.get("/health")
 def health() -> JSONResponse:
     with state_lock:
+        edge_count = state["edge_count"]
+        kokoro_count = sum(1 for v in voices if v.get("kind") != "edge")
         payload = {
             "status": state["status"],
             "ready": state["status"] == "ready",
             "version": VERSION,
             "model": state["model_file"],
-            "model_name": "Kokoro-82M",
+            "model_name": "Kokoro-82M + Edge Neural" if edge_count else "Kokoro-82M",
             "uptime_seconds": round(time.time() - state["started_at"], 1),
             "load_seconds": state["load_seconds"],
             "max_text_length": MAX_TEXT_LENGTH,
             "voice_count": len(voices),
+            "kokoro_voice_count": kokoro_count,
+            "edge_voice_count": edge_count,
             "auth_required": bool(API_KEY),
         }
         if state["error"]:
@@ -361,16 +597,26 @@ def health() -> JSONResponse:
 
 @app.get("/api/voices")
 def list_voices() -> dict[str, Any]:
-    langs = [
-        {
-            "code": lang["code"],
-            "name": lang["name"],
-            "flag": lang["flag"],
-            "count": sum(1 for v in voices if v["language"] == lang["code"]),
-        }
-        for lang in LANGUAGES
-    ]
-    return {"voices": voices, "languages": [l for l in langs if l["count"] > 0], "version": VERSION}
+    langs: "OrderedDict[str, dict[str, Any]]" = OrderedDict()
+    with state_lock:
+        snapshot = list(voices)
+    for v in snapshot:
+        key = v.get("group") or v.get("language") or "en-us"
+        if key not in langs:
+            langs[key] = {
+                "code": key,
+                "name": v.get("group_name") or v.get("language_name") or key,
+                "flag": v.get("group_flag") or v.get("flag") or "🌐",
+                "count": 0,
+            }
+        langs[key]["count"] += 1
+    return {
+        "voices": snapshot,
+        "languages": list(langs.values()),
+        "voice_count": len(snapshot),
+        "edge_enabled": EDGE_TTS_ENABLED,
+        "version": VERSION,
+    }
 
 
 @app.post("/api/tts")
@@ -389,28 +635,36 @@ async def text_to_speech(body: TTSRequest, request: Request) -> Response:
             detail=f"Unknown voice '{voice}'. Call GET /api/voices to list the available voices.",
         )
 
-    lang = (body.lang or voice_prefix_lang(voice)).strip().lower()
-    valid_langs = {lang_["code"] for lang_ in LANGUAGES}
-    if lang not in valid_langs:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Unsupported language '{lang}'. Supported: {', '.join(sorted(valid_langs))}",
-        )
+    is_edge = voice.startswith(EDGE_PREFIX)
+    if is_edge:
+        lang = voice.split(":", 1)[1].lower()
+    else:
+        lang = (body.lang or voice_prefix_lang(voice)).strip().lower()
+        valid_langs = {lang_["code"] for lang_ in LANGUAGES}
+        if lang not in valid_langs:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Unsupported language '{lang}'. Supported: {', '.join(sorted(valid_langs))}",
+            )
 
     speed = round(float(body.speed), 2)
     cache_key = hashlib.sha256(f"{voice}|{lang}|{speed}|{text}".encode("utf-8")).hexdigest()
 
     t0 = time.perf_counter()
     if CACHE_SIZE and cache_key in cache:
-        wav_bytes, duration = cache[cache_key]
+        audio_bytes, duration = cache[cache_key]
         cache.move_to_end(cache_key)
         cached = True
     else:
-        loop = asyncio.get_running_loop()
         try:
-            wav_bytes, duration = await loop.run_in_executor(
-                executor, _synthesize, kokoro, text, voice, speed, lang
-            )
+            if is_edge:
+                short_name = voice.split(":", 1)[1]
+                audio_bytes, duration = await _synthesize_edge(text, short_name, speed)
+            else:
+                loop = asyncio.get_running_loop()
+                audio_bytes, duration = await loop.run_in_executor(
+                    executor, _synthesize, kokoro, text, voice, speed, lang
+                )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except Exception as exc:  # noqa: BLE001
@@ -418,35 +672,38 @@ async def text_to_speech(body: TTSRequest, request: Request) -> Response:
             raise HTTPException(status_code=500, detail=f"Synthesis failed: {exc}") from exc
         cached = False
         if CACHE_SIZE:
-            cache[cache_key] = (wav_bytes, duration)
+            cache[cache_key] = (audio_bytes, duration)
             cache.move_to_end(cache_key)
             while len(cache) > CACHE_SIZE:
                 cache.popitem(last=False)
 
     elapsed = time.perf_counter() - t0
+    dur_log = f"{duration:.2f}s" if duration is not None else "?"
     log.info(
-        "tts voice=%s lang=%s speed=%.2f chars=%d -> %.2fs audio in %.2fs%s",
+        "tts voice=%s lang=%s speed=%.2f chars=%d -> %s audio in %.2fs%s",
         voice,
         lang,
         speed,
         len(text),
-        duration,
+        dur_log,
         elapsed,
         " (cached)" if cached else "",
     )
 
-    return Response(
-        content=wav_bytes,
-        media_type="audio/wav",
-        headers={
-            "Content-Disposition": 'inline; filename="vocalis-speech.wav"',
-            "Cache-Control": "no-store",
-            "X-Voice": voice,
-            "X-Duration-Seconds": f"{duration:.2f}",
-            "X-Generation-Time": f"{elapsed:.2f}",
-            "X-Cached": "true" if cached else "false",
-        },
-    )
+    fmt = "mp3" if is_edge else "wav"
+    media_type = "audio/mpeg" if is_edge else "audio/wav"
+    headers = {
+        "Content-Disposition": f'inline; filename="vocalis-speech.{fmt}"',
+        "Cache-Control": "no-store",
+        "X-Voice": voice,
+        "X-Audio-Format": fmt,
+        "X-Generation-Time": f"{elapsed:.2f}",
+        "X-Cached": "true" if cached else "false",
+    }
+    if duration is not None:
+        headers["X-Duration-Seconds"] = f"{duration:.2f}"
+
+    return Response(content=audio_bytes, media_type=media_type, headers=headers)
 
 
 def voice_prefix_lang(voice: str) -> str:
