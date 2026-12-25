@@ -7,13 +7,13 @@ cd "$(dirname "$0")/.."
 if [ ! -x .venv/bin/python ]; then
   # On first creation postStartCommand can run before setup finishes; the
   # postCreateCommand chain (setup.sh && start.sh) will launch the backend.
-  echo "Vocalis .venv not ready yet — skipping auto-start (run .devcontainer/setup.sh first)."
+  echo "Ulrion Voice .venv not ready yet — skipping auto-start (run .devcontainer/setup.sh first)."
   exit 0
 fi
 
 # Already healthy (e.g. postAttachCommand after postStartCommand): leave it alone.
 if curl -fsS -m 2 http://127.0.0.1:7860/health >/dev/null 2>&1; then
-  echo "Vocalis backend already running on port 7860."
+  echo "Ulrion Voice backend already running on port 7860."
   exit 0
 fi
 
@@ -30,4 +30,4 @@ nohup .venv/bin/python -m uvicorn app:app \
   >> /tmp/vocalis-backend.log 2>&1 &
 disown
 
-echo "Vocalis backend starting on port 7860 (logs: /tmp/vocalis-backend.log)"
+echo "Ulrion Voice backend starting on port 7860 (logs: /tmp/vocalis-backend.log)"

@@ -1,5 +1,5 @@
 {
-  "name": "Vocalis TTS Backend",
+  "name": "Ulrion Voice TTS Backend",
   "image": "mcr.microsoft.com/devcontainers/python:3.12-bookworm",
   "features": {
     "ghcr.io/devcontainers/features/sshd:1": {
@@ -9,7 +9,7 @@
   "forwardPorts": [7860],
   "portsAttributes": {
     "7860": {
-      "label": "Vocalis TTS API",
+      "label": "Ulrion Voice TTS API",
       "onAutoForward": "notify"
     }
   },

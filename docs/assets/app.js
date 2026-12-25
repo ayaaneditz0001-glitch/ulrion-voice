@@ -1,12 +1,12 @@
 /* ============================================================================
-   Vocalis — free, unlimited text to speech
+   Ulrion Voice — free, unlimited text to speech
    Frontend app: three speech engines + waveform player + history + server setup
    ========================================================================== */
 (function () {
   'use strict';
 
   /* ------------------------------------------------------------------ Config */
-  const CONFIG = Object.assign({ apiBase: '', apiKey: '' }, window.VOCALIS_CONFIG || {});
+  const CONFIG = Object.assign({ apiBase: '', apiKey: '' }, window.ULRION_CONFIG || window.VOCALIS_CONFIG || {});
   const NEURAL_CDN = 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1';
   const NEURAL_MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX';
   const MAX_CHARS = 5000;
@@ -18,7 +18,7 @@
   const MOD_KEY = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '') ? '⌘' : 'Ctrl';
 
   const SAMPLE_TEXTS = [
-    "Hey there! Welcome to Vocalis — the free text to speech studio that never asks for a credit card. Type anything you like, pick one of the neural voices, and press Generate. In just a moment your words come alive: natural, clear, and ready to download as a WAV file.",
+    "Hey there! Welcome to Ulrion Voice — the free text to speech studio that never asks for a credit card. Type anything you like, pick one of the neural voices, and press Generate. In just a moment your words come alive: natural, clear, and ready to download as a WAV file.",
     "The lighthouse keeper had not spoken to another soul in eleven days. Still, every evening at dusk, he climbed the spiral stairs, polished the great lens and lit the lamp — because somewhere out on the dark water, someone might be looking for home.",
     "Here is a fun fact: the human voice can produce a sound that is barely a whisper, and seconds later a shout heard across a stadium. Now your words can do the same. Write a script, paste an article or compose a poem — then sit back and listen.",
   ];
@@ -461,7 +461,7 @@
   }
 
   const ENGINE_HINT = {
-    cloud: () => `Runs on the Vocalis cloud server — ${state.voices.cloud.length || '350+'} neural voices, no load on your device.`,
+    cloud: () => `Runs on the Ulrion Voice cloud server — ${state.voices.cloud.length || '350+'} neural voices, no load on your device.`,
     neural: () => 'Runs entirely in your browser — the first generation downloads the ~90 MB model once.',
     device: () => 'Uses your device’s built-in voices — instant, private and works offline.',
   };
@@ -1412,7 +1412,7 @@
     const ext = isMp3 ? 'mp3' : 'wav';
     const a = document.createElement('a');
     a.href = item.url;
-    a.download = `vocalis-${slug}-${stamp}.${ext}`;
+    a.download = `ulrion-${slug}-${stamp}.${ext}`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1516,7 +1516,7 @@
       const m = map[state.serverStatus];
       if (m) setServerResult(m[0], m[1]);
     } else {
-      setServerResult('No server connected yet. Paste the URL of your Vocalis backend below — it’s a one-click Docker app (see backend/README.md).', 'info');
+      setServerResult('No server connected yet. Paste the URL of your Ulrion Voice backend below — it’s a one-click Docker app (see backend/README.md).', 'info');
     }
     if (typeof el.dialog.showModal === 'function') { if (!el.dialog.open) el.dialog.showModal(); }
     else el.dialog.setAttribute('open', '');
@@ -1608,7 +1608,7 @@
       pendingServer = null;
       setServerResult(h.error === 'auth'
         ? 'The server is online but rejected the API key. Double-check the key and try again.'
-        : `The server answered with an error (HTTP ${h.http || '?'}). Make sure the URL points to a Vocalis backend.`, 'err');
+        : `The server answered with an error (HTTP ${h.http || '?'}). Make sure the URL points to an Ulrion Voice backend.`, 'err');
     } else {
       pendingServer = { base, key };
       const idle = $('.gen-idle', el.btnServerSave);

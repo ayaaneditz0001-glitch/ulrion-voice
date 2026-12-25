@@ -1,5 +1,5 @@
 """
-Vocalis TTS backend
+Ulrion Voice TTS backend
 ===================
 A small, free, open-source text-to-speech API powered by Kokoro-82M.
 
@@ -8,7 +8,7 @@ A small, free, open-source text-to-speech API powered by Kokoro-82M.
 
 Endpoints
 ---------
-GET  /               Vocalis website when ../docs exists, else API info
+GET  /               Ulrion Voice website when ../docs exists, else API info
 GET  /api/info       Service info (always JSON)
 GET  /health         Readiness probe (used by the website to detect the server)
 GET  /api/voices     Available voices + languages
@@ -242,7 +242,7 @@ def _edge_locale_parts(locale: str) -> tuple[str, str, str]:
 
 
 def build_edge_catalogue(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Turn edge_tts.list_voices() output into Vocalis voice metadata."""
+    """Turn edge_tts.list_voices() output into Ulrion Voice voice metadata."""
     catalogue: list[dict[str, Any]] = []
     for item in raw:
         short = str(item.get("ShortName") or "").strip()
@@ -328,7 +328,7 @@ def _download(url: str, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
     log.info("Downloading %s -> %s", url, dest)
-    req = urllib.request.Request(url, headers={"User-Agent": f"vocalis-tts/{VERSION}"})
+    req = urllib.request.Request(url, headers={"User-Agent": f"ulrion-voice/{VERSION}"})
     with urllib.request.urlopen(req, timeout=120) as resp:  # noqa: S310
         total = int(resp.headers.get("Content-Length") or 0)
         done = 0
@@ -428,7 +428,7 @@ async def lifespan(_: FastAPI):
 # FastAPI app
 # --------------------------------------------------------------------------- #
 app = FastAPI(
-    title="Vocalis TTS API",
+    title="Ulrion Voice TTS API",
     description="Free, unlimited text-to-speech powered by the open-source Kokoro-82M model.",
     version=VERSION,
     lifespan=lifespan,
@@ -504,7 +504,7 @@ def _synthesize(kokoro: Any, text: str, voice: str, speed: float, lang: str) -> 
 
 
 def _edge_rate(speed: float) -> str:
-    """Map Vocalis speed (0.5–2.0×) to edge-tts's relative rate string."""
+    """Map Ulrion Voice speed (0.5–2.0×) to edge-tts's relative rate string."""
     pct = max(-50, min(100, int(round((speed - 1.0) * 100))))
     return f"{pct:+d}%"
 
@@ -539,7 +539,7 @@ def _service_info() -> dict[str, Any]:
     if state.get("edge_count"):
         model += f" + {state['edge_count']} Microsoft Edge Neural voices (unofficial edge-tts client)"
     return {
-        "name": "Vocalis TTS API",
+        "name": "Ulrion Voice TTS API",
         "version": VERSION,
         "status": state["status"],
         "docs": "/docs",
@@ -555,7 +555,7 @@ def _service_info() -> dict[str, Any]:
 
 @app.get("/")
 def root() -> Any:
-    """Serve the Vocalis website when ../docs is present, else API info."""
+    """Serve the Ulrion Voice website when ../docs is present, else API info."""
     index = STATIC_DIR / "index.html"
     if index.is_file():
         return FileResponse(index)
@@ -693,7 +693,7 @@ async def text_to_speech(body: TTSRequest, request: Request) -> Response:
     fmt = "mp3" if is_edge else "wav"
     media_type = "audio/mpeg" if is_edge else "audio/wav"
     headers = {
-        "Content-Disposition": f'inline; filename="vocalis-speech.{fmt}"',
+        "Content-Disposition": f'inline; filename="ulrion-voice-speech.{fmt}"',
         "Cache-Control": "no-store",
         "X-Voice": voice,
         "X-Audio-Format": fmt,

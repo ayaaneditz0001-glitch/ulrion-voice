@@ -1,5 +1,5 @@
 ---
-title: Vocalis TTS API
+title: Ulrion Voice TTS API
 emoji: 🎙️
 colorFrom: purple
 colorTo: pink
@@ -10,7 +10,9 @@ license: apache-2.0
 short_description: Free neural text-to-speech API (Kokoro-82M + Edge Neural)
 ---
 
-# Vocalis TTS API
+# Ulrion Voice TTS API
+
+Created by Ayaan — portfolio: https://ayaaneditz0001-glitch.github.io/ayan_portfolio_/
 
 Free, open-source neural text-to-speech API powered by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0) running on CPU via `kokoro-onnx` + FastAPI. Optionally adds ~300 Microsoft Edge Neural voices (75+ languages) through the open-source `edge-tts` client.
 
@@ -39,9 +41,9 @@ This folder is a complete **Docker** service (also laid out as a Hugging Face Do
    https://<your-username>-vocalis-tts.hf.space
    ```
 
-4. Open the Vocalis website → click the **engine status pill** (top right) → paste that URL → **Save & test**.
+4. Open the Ulrion Voice website → click the **engine status pill** (top right) → paste that URL → **Save & test**.
 
-> A sleeping Space wakes on the first request; the Vocalis website handles this with a progress indicator and retries.
+> A sleeping Space wakes on the first request; the Ulrion Voice website handles this with a progress indicator and retries.
 
 ## Free alternative: GitHub Codespaces (no credit card)
 
@@ -64,7 +66,7 @@ Open <http://localhost:7860/docs> for the interactive API documentation.
 
 | Method | Path          | Description |
 | ------ | ------------- | ----------- |
-| GET    | `/`           | The Vocalis website when `../docs` is present, otherwise service info |
+| GET    | `/`           | The Ulrion Voice website when `../docs` is present, otherwise service info |
 | GET    | `/api/info`   | Service info JSON |
 | GET    | `/health`     | `{status, ready, voice_count, kokoro_voice_count, edge_voice_count, ...}` — poll until `ready: true` |
 | GET    | `/api/voices` | Voices + languages (Kokoro `af_heart`, Edge `edge:en-US-AvaMultilingualNeural`, …) |
@@ -74,13 +76,13 @@ Open <http://localhost:7860/docs> for the interactive API documentation.
 # Kokoro voice → WAV
 curl -X POST "https://<your-backend>/api/tts" \
   -H "Content-Type: application/json" \
-  -d '{"text": "Hello from Vocalis!", "voice": "af_heart", "speed": 1.0}' \
+  -d '{"text": "Hello from Ulrion Voice!", "voice": "af_heart", "speed": 1.0}' \
   --output speech.wav
 
 # Edge Neural voice → MP3
 curl -X POST "https://<your-backend>/api/tts" \
   -H "Content-Type: application/json" \
-  -d '{"text": "Hello from Vocalis!", "voice": "edge:en-US-AvaMultilingualNeural", "speed": 1.0}' \
+  -d '{"text": "Hello from Ulrion Voice!", "voice": "edge:en-US-AvaMultilingualNeural", "speed": 1.0}' \
   --output speech.mp3
 ```
 

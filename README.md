@@ -1,8 +1,9 @@
-# Vocalis — free text to speech, no character quotas
+# Ulrion Voice — free text to speech, no character quotas
 
-**Vocalis** turns any text into natural, human-like speech in seconds. No sign-up, no character quotas, no watermarks, no credit card.
+**Ulrion Voice** turns any text into natural, human-like speech in seconds. No sign-up, no character quotas, no watermarks, no credit card.
 
 - **Website (GitHub Pages):** https://ayaaneditz0001-glitch.github.io/vocalis/
+- **Created by Ayaan — portfolio:** https://ayaaneditz0001-glitch.github.io/ayan_portfolio_/
 - **Cloud TTS backend:** a self-hosted FastAPI service in [`backend/`](backend/), currently running free on GitHub Codespaces at https://vocalis-tts-xrvwpx4jpjww36595-7860.app.github.dev (available while the Codespace is running; the site falls back to in-browser AI when it is stopped).
 
 The core model is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0) — a compact, open-weight neural TTS model with 82M parameters that sounds great and runs comfortably on a CPU. The cloud backend can also serve ~300 **Microsoft Edge Neural** voices through the optional, open-source `edge-tts` client (an unofficial consumer service — see [Voice providers & licensing](#voice-providers--licensing)).
@@ -12,7 +13,7 @@ The core model is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apach
 ## Highlights
 
 - **Three engines, automatic fallback**
-  - **Cloud server** — requests go to the Vocalis FastAPI backend. Kokoro voices return 24 kHz WAV (41 voices across 7 languages: English US & UK, Spanish, French, Hindi, Italian, Brazilian Portuguese); ~300 Edge Neural voices across 75+ languages return MP3. Search the voice picker by name, accent or language; ★ Top marks the most natural Edge voices. No work on the visitor's device.
+  - **Cloud server** — requests go to the Ulrion Voice FastAPI backend. Kokoro voices return 24 kHz WAV (41 voices across 7 languages: English US & UK, Spanish, French, Hindi, Italian, Brazilian Portuguese); ~300 Edge Neural voices across 75+ languages return MP3. Search the voice picker by name, accent or language; ★ Top marks the most natural Edge voices. No work on the visitor's device.
   - **In-browser AI** — Kokoro runs entirely in the browser via WebAssembly ([kokoro-js](https://www.npmjs.com/package/kokoro-js)); 28 English voices. The model downloads once and is cached by the browser.
   - **Device voices** — uses the operating system's built-in speech synthesis; instant, offline, and downloadable audio is not available.
 - **No server? Still works.** If the cloud backend is offline or not configured, the site falls back to the in-browser AI engine automatically.
@@ -20,7 +21,7 @@ The core model is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apach
 - **WAV & MP3 downloads** — 16-bit mono PCM WAV at 24 kHz from Kokoro; MP3 from Edge Neural voices. Download any cloud or in-browser generation.
 - **Recent generations** — last 6 results kept in memory for the session; replay or download anytime.
 - **Auto-waking backend** — when a sleeping server comes back online, the site shows "waking the server" progress and keeps polling (handles free-tier cold starts).
-- **Bring your own server** — visitors can click the status pill in the top-right to point the site at any Vocalis backend, with an optional API key.
+- **Bring your own server** — visitors can click the status pill in the top-right to point the site at any Ulrion Voice backend, with an optional API key.
 - **Accessible, responsive UI** — keyboard friendly (`Ctrl/⌘ + Enter` to generate), focus states, ARIA live regions, works on mobile.
 
 ---
@@ -79,7 +80,7 @@ docker run --rm -p 7860:7860 vocalis-tts
 Any static file server works, e.g. `python -m http.server 5173 --directory docs`, or simply open `docs/index.html`. The in-browser AI and device voices need no backend. To use the cloud engine when the site is served from a different origin, set `apiBase` in `docs/assets/config.js`:
 
 ```js
-window.VOCALIS_CONFIG = {
+window.ULRION_CONFIG = window.VOCALIS_CONFIG = {
   apiBase: "http://localhost:7860",
   apiKey: "",
 };
@@ -108,7 +109,7 @@ The [`backend/`](backend/) folder is a complete FastAPI + Docker service. The we
 This repository ships a ready `.devcontainer/`: creating a Codespace installs the backend, caches the ~136 MB model in the workspace and starts the API on port 7860 on every start.
 
 1. On GitHub open the repo → **Code → Codespaces → Create codespace on main** (or run `gh codespace create -R ayaaneditz0001-glitch/vocalis`). First start takes ~2 minutes.
-2. Wait for `Vocalis backend starting on port 7860` in the terminal, then open the **Ports** tab → right-click port **7860** → **Port Visibility → Public** (or run `gh codespace ports visibility 7860:public -c <codespace-name>`).
+2. Wait for `Ulrion Voice backend starting on port 7860` in the terminal, then open the **Ports** tab → right-click port **7860** → **Port Visibility → Public** (or run `gh codespace ports visibility 7860:public -c <codespace-name>`).
 3. Your API URL is `https://<codespace-name>-7860.app.github.dev`; open `.../health` and confirm `"ready": true`. (Current live instance: `https://vocalis-tts-xrvwpx4jpjww36595-7860.app.github.dev`, codespace name `vocalis-tts-xrvwpx4jpjww36595`, configured in `docs/assets/config.js`.)
 4. Put that URL into `docs/assets/config.js` (`apiBase`) and push.
 
@@ -186,7 +187,7 @@ Set these in your host's environment (for a Codespace, prefix the start command,
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| `GET` | `/` | The Vocalis website when `../docs` is present (local run), otherwise service info |
+| `GET` | `/` | The Ulrion Voice website when `../docs` is present (local run), otherwise service info |
 | `GET` | `/api/info` | Service info JSON |
 | `GET` | `/health` | `200` ready, `503` loading, `500` load error. JSON includes `status`, `ready`, `voice_count`, `kokoro_voice_count`, `edge_voice_count`, … |
 | `GET` | `/api/voices` | `{voices: [{id, name, gender, language, language_name, flag, group, group_name, group_flag, top, kind, provider}], languages: […], voice_count}` |
@@ -197,13 +198,13 @@ Set these in your host's environment (for a Codespace, prefix the start command,
 # Kokoro voice → WAV
 curl -X POST "https://vocalis-tts-xrvwpx4jpjww36595-7860.app.github.dev/api/tts" \
   -H "Content-Type: application/json" \
-  -d '{"text": "Hello from Vocalis!", "voice": "af_heart", "speed": 1.0}' \
+  -d '{"text": "Hello from Ulrion Voice!", "voice": "af_heart", "speed": 1.0}' \
   --output speech.wav
 
 # Edge Neural voice → MP3 (voice ids come from GET /api/voices)
 curl -X POST "https://vocalis-tts-xrvwpx4jpjww36595-7860.app.github.dev/api/tts" \
   -H "Content-Type: application/json" \
-  -d '{"text": "Hello from Vocalis!", "voice": "edge:en-US-AvaMultilingualNeural", "speed": 1.0}' \
+  -d '{"text": "Hello from Ulrion Voice!", "voice": "edge:en-US-AvaMultilingualNeural", "speed": 1.0}' \
   --output speech.mp3
 ```
 
@@ -222,4 +223,4 @@ Errors use `{"detail": "..."}` with status `401` (bad API key), `422` (invalid i
 - [edge-tts](https://github.com/rany2/edge-tts) — LGPL-3.0 / MIT; unofficial client for Microsoft Edge's online read-aloud voices. Not affiliated with or endorsed by Microsoft; check Microsoft's terms before commercial use.
 - [kokoro-js](https://github.com/hexgrad/kokoro) / Transformers.js — Apache-2.0.
 - eSpeak NG phonemizer (bundled via `espeakng-loader`) — GPL-3.0 (used as a separate library).
-- Vocalis application code — MIT (or your preferred license).
+- Ulrion Voice application code — MIT (or your preferred license).

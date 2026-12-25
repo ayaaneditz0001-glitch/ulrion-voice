@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time Codespace setup: installs the Vocalis backend and caches the model
+# One-time Codespace setup: installs the Ulrion Voice backend and caches the model
 # files inside the persistent workspace so later restarts start instantly.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -28,4 +28,4 @@ voices = _ensure_file(VOICES_FILE)
 print(f"Model files ready in {model.parent} ({model.stat().st_size // 2**20} MB + {voices.stat().st_size // 2**20} MB)")
 PY
 
-echo "Vocalis Codespace setup complete."
+echo "Ulrion Voice Codespace setup complete."
