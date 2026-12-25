@@ -11,6 +11,12 @@ if [ ! -x .venv/bin/python ]; then
   exit 0
 fi
 
+# Already healthy (e.g. postAttachCommand after postStartCommand): leave it alone.
+if curl -fsS -m 2 http://127.0.0.1:7860/health >/dev/null 2>&1; then
+  echo "Vocalis backend already running on port 7860."
+  exit 0
+fi
+
 # Stop an older instance from a previous start, if any.
 pkill -f "uvicorn app:app" 2>/dev/null || true
 

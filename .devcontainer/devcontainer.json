@@ -15,6 +15,7 @@
   },
   "postCreateCommand": "bash .devcontainer/setup.sh && bash .devcontainer/start.sh",
   "postStartCommand": "bash .devcontainer/start.sh",
+  "postAttachCommand": "bash .devcontainer/start.sh",
   "hostRequirements": {
     "cpus": 2,
     "memory": "4gb",
