@@ -7,12 +7,14 @@ sdk: docker
 app_port: 7860
 pinned: false
 license: apache-2.0
-short_description: Free, unlimited neural text-to-speech API (Kokoro-82M)
+short_description: Free neural text-to-speech API (Kokoro-82M + Edge Neural)
 ---
 
 # Vocalis TTS API
 
-Free, open-source neural text-to-speech API powered by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0) running on CPU via `kokoro-onnx` + FastAPI.
+Free, open-source neural text-to-speech API powered by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0) running on CPU via `kokoro-onnx` + FastAPI. Optionally adds ~300 Microsoft Edge Neural voices (75+ languages) through the open-source `edge-tts` client.
+
+> **Edge Neural caveat:** those voices come from Microsoft's consumer Edge read-aloud service via an unofficial client — free to use, but no SLA, voice list/rate limits can change, and commercial use is subject to Microsoft's terms. Set `EDGE_TTS_ENABLED=0` to serve only the Apache-2.0 Kokoro voices (41).
 
 This folder is a complete **Docker** service (also laid out as a Hugging Face Docker Space).
 
@@ -64,18 +66,25 @@ Open <http://localhost:7860/docs> for the interactive API documentation.
 | ------ | ------------- | ----------- |
 | GET    | `/`           | The Vocalis website when `../docs` is present, otherwise service info |
 | GET    | `/api/info`   | Service info JSON |
-| GET    | `/health`     | `{status, ready, voice_count, ...}` — poll until `ready: true` |
-| GET    | `/api/voices` | Voices + languages |
-| POST   | `/api/tts`    | JSON `{text, voice?, speed?, lang?}` → `audio/wav` (24 kHz mono) |
+| GET    | `/health`     | `{status, ready, voice_count, kokoro_voice_count, edge_voice_count, ...}` — poll until `ready: true` |
+| GET    | `/api/voices` | Voices + languages (Kokoro `af_heart`, Edge `edge:en-US-AvaMultilingualNeural`, …) |
+| POST   | `/api/tts`    | JSON `{text, voice?, speed?, lang?}` → `audio/wav` (Kokoro, 24 kHz mono) or `audio/mpeg` (Edge voices); headers include `X-Audio-Format` |
 
 ```bash
-curl -X POST "https://<your-space>.hf.space/api/tts" \
+# Kokoro voice → WAV
+curl -X POST "https://<your-backend>/api/tts" \
   -H "Content-Type: application/json" \
   -d '{"text": "Hello from Vocalis!", "voice": "af_heart", "speed": 1.0}' \
   --output speech.wav
+
+# Edge Neural voice → MP3
+curl -X POST "https://<your-backend>/api/tts" \
+  -H "Content-Type: application/json" \
+  -d '{"text": "Hello from Vocalis!", "voice": "edge:en-US-AvaMultilingualNeural", "speed": 1.0}' \
+  --output speech.mp3
 ```
 
-Limits: up to 5,000 characters per request, `speed` between 0.5 and 2.0. Voices are grouped by language: `a*` English (US), `b*` English (UK), `e*` Spanish, `f*` French, `h*` Hindi, `i*` Italian, `p*` Portuguese (BR).
+Limits: up to 5,000 characters per request, `speed` between 0.5 and 2.0. Kokoro voices are grouped by language: `a*` English (US), `b*` English (UK), `e*` Spanish, `f*` French, `h*` Hindi, `i*` Italian, `p*` Portuguese (BR). Edge voice ids are `edge:<ShortName>` from `GET /api/voices`.
 
 ## Environment variables
 
@@ -88,10 +97,12 @@ Limits: up to 5,000 characters per request, `speed` between 0.5 and 2.0. Voices 
 | `ALLOWED_ORIGINS` | `*`                        | Comma-separated CORS origins (e.g. `https://you.github.io`) |
 | `MAX_CONCURRENCY` | `1`                        | Parallel synthesis workers |
 | `CACHE_SIZE`      | `16`                       | Recent results cached in memory |
+| `EDGE_TTS_ENABLED` | `1`                       | Set `0` to disable Edge Neural voices (Kokoro only) |
+| `EDGE_TTS_TIMEOUT` | `45`                      | Seconds to wait for an Edge Neural response |
 
 ## Other hosts
 
 - **Any VPS / machine with Docker:** `docker build -t vocalis-tts . && docker run -p 7860:7860 vocalis-tts`
 - **Render / Koyeb / Railway:** deploy this folder as a Docker service; set `PORT` to the platform-provided value. The int8 model needs roughly 400–600 MB RAM.
 
-Licenses: Kokoro-82M weights are Apache-2.0; `kokoro-onnx` is MIT; the bundled eSpeak NG phonemizer is GPL-3.0 (used as a separate program/library).
+Licenses: Kokoro-82M weights are Apache-2.0; `kokoro-onnx` is MIT; `edge-tts` is LGPL-3.0 / MIT (unofficial Microsoft Edge read-aloud client — not affiliated with Microsoft); the bundled eSpeak NG phonemizer is GPL-3.0 (used as a separate program/library).

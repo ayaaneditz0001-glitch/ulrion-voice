@@ -1,23 +1,23 @@
-# Vocalis — free, unlimited text to speech
+# Vocalis — free text to speech, no character quotas
 
 **Vocalis** turns any text into natural, human-like speech in seconds. No sign-up, no character quotas, no watermarks, no credit card.
 
 - **Website (GitHub Pages):** https://ayaaneditz0001-glitch.github.io/vocalis/
 - **Cloud TTS backend:** a self-hosted FastAPI service in [`backend/`](backend/), currently running free on GitHub Codespaces at https://vocalis-tts-xrvwpx4jpjww36595-7860.app.github.dev (available while the Codespace is running; the site falls back to in-browser AI when it is stopped).
 
-The model is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0) — a compact, open-weight neural TTS model with 82M parameters that sounds great and runs comfortably on a CPU.
+The core model is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0) — a compact, open-weight neural TTS model with 82M parameters that sounds great and runs comfortably on a CPU. The cloud backend can also serve ~300 **Microsoft Edge Neural** voices through the optional, open-source `edge-tts` client (an unofficial consumer service — see [Voice providers & licensing](#voice-providers--licensing)).
 
 ---
 
 ## Highlights
 
 - **Three engines, automatic fallback**
-  - **Cloud server** — requests go to the Vocalis FastAPI backend; returns 24 kHz WAV. 41 voices across 7 languages: English (US & UK), Spanish, French, Hindi, Italian and Brazilian Portuguese. No work on the visitor's device.
+  - **Cloud server** — requests go to the Vocalis FastAPI backend. Kokoro voices return 24 kHz WAV (41 voices across 7 languages: English US & UK, Spanish, French, Hindi, Italian, Brazilian Portuguese); ~300 Edge Neural voices across 75+ languages return MP3. Search the voice picker by name, accent or language; ★ Top marks the most natural Edge voices. No work on the visitor's device.
   - **In-browser AI** — Kokoro runs entirely in the browser via WebAssembly ([kokoro-js](https://www.npmjs.com/package/kokoro-js)); 28 English voices. The model downloads once and is cached by the browser.
   - **Device voices** — uses the operating system's built-in speech synthesis; instant, offline, and downloadable audio is not available.
 - **No server? Still works.** If the cloud backend is offline or not configured, the site falls back to the in-browser AI engine automatically.
 - **Real waveform player** — decoded audio peaks drawn as a gradient waveform; click or drag to seek.
-- **WAV downloads** — 16-bit mono PCM WAV, 24 kHz. Download any cloud or in-browser generation.
+- **WAV & MP3 downloads** — 16-bit mono PCM WAV at 24 kHz from Kokoro; MP3 from Edge Neural voices. Download any cloud or in-browser generation.
 - **Recent generations** — last 6 results kept in memory for the session; replay or download anytime.
 - **Auto-waking backend** — when a sleeping server comes back online, the site shows "waking the server" progress and keeps polling (handles free-tier cold starts).
 - **Bring your own server** — visitors can click the status pill in the top-right to point the site at any Vocalis backend, with an optional API key.
@@ -145,6 +145,8 @@ Set these in your host's environment (for a Codespace, prefix the start command,
 | `ALLOWED_ORIGINS` | Restrict CORS, e.g. `https://ayaaneditz0001-glitch.github.io`. Default is `*`. |
 | `MAX_TEXT_LENGTH` | Per-request character limit (default `5000`, matching the website). |
 | `MAX_CONCURRENCY` | Parallel synthesis workers (default `1`, best for CPU). |
+| `EDGE_TTS_ENABLED` | Add ~300 Microsoft Edge Neural voices via `edge-tts` (default `1`; set `0` to serve Kokoro only). |
+| `EDGE_TTS_TIMEOUT` | Seconds to wait for an Edge voice request (default `45`). |
 
 ---
 
@@ -157,19 +159,28 @@ Set these in your host's environment (for a Codespace, prefix the start command,
  │   • Cloud server  ──POST /api/tts──────────────┐           │
  │   • In-browser AI ──kokoro-js (WASM) locally    │           │
  │   • Device voices ──SpeechSynthesis locally     │           │
- │   • Waveform player, history, WAV download      │           │
+ │   • Waveform player, history, WAV/MP3 download  │           │
  └─────────────────────────────────────────────────┼───────────┘
                                                    ▼
-                         backend/ (FastAPI + kokoro-onnx)
+                         backend/ (FastAPI + kokoro-onnx + edge-tts)
                            GET  /health      readiness probe
-                           GET  /api/voices  41 voices, 7 languages
-                           POST /api/tts     {text, voice, speed} → audio/wav
+                           GET  /api/voices  350 voices, 79 language groups
+                           POST /api/tts     Kokoro → audio/wav, Edge → audio/mpeg
                            GET  /docs        interactive OpenAPI docs
 ```
 
 - The backend loads the quantized int8 ONNX model in a background thread on startup, so `/health` answers immediately with `loading` rather than hanging.
-- Synthesis runs in a worker pool; results are peak-normalized, encoded as 16-bit PCM WAV and cached in memory for identical requests.
+- Kokoro synthesis runs in a worker pool; results are peak-normalized, encoded as 16-bit PCM WAV and cached in memory for identical requests.
+- Edge Neural voices are streamed from Microsoft's read-aloud service with `edge-tts`, returned as MP3, and cached the same way. If listing Edge voices fails, the backend simply serves the 41 Kokoro voices.
 - The frontend probes `/health` on load. If the server is configured and waking, it polls until ready and switches to the cloud engine; if it stays offline, the visitor keeps the in-browser engine with no interruption.
+
+### Voice providers & licensing
+
+| Provider | Voices | Audio | Rights / caveats |
+| --- | --- | --- | --- |
+| Kokoro-82M (local ONNX) | 41, 7 languages | WAV | Apache-2.0; generated speech is safe for commercial use. |
+| Microsoft Edge Neural (`edge-tts`) | ~300, 75+ languages | MP3 | Unofficial client for Microsoft's consumer Edge "read aloud" service. Free to use, but no SLA, voices/rate limits can change, and commercial use is subject to Microsoft's terms — use Kokoro or a licensed service (e.g. Azure Speech) for monetized productions. Disable with `EDGE_TTS_ENABLED=0`. |
+| In-browser Kokoro (`kokoro-js`) | 28 English | WAV | Apache-2.0; runs on the visitor's device with no quota. |
 
 ## API quick reference
 
@@ -177,16 +188,23 @@ Set these in your host's environment (for a Codespace, prefix the start command,
 | --- | --- | --- |
 | `GET` | `/` | The Vocalis website when `../docs` is present (local run), otherwise service info |
 | `GET` | `/api/info` | Service info JSON |
-| `GET` | `/health` | `200` ready, `503` loading, `500` load error. JSON includes `status`, `ready`, `voice_count`, … |
-| `GET` | `/api/voices` | `{voices: [{id, name, gender, language, language_name, flag, top}], languages: […]}` |
-| `POST` | `/api/tts` | JSON `{text, voice?, speed?}` → `audio/wav` with `X-Duration-Seconds`, `X-Generation-Time`, `X-Cached` headers. |
+| `GET` | `/health` | `200` ready, `503` loading, `500` load error. JSON includes `status`, `ready`, `voice_count`, `kokoro_voice_count`, `edge_voice_count`, … |
+| `GET` | `/api/voices` | `{voices: [{id, name, gender, language, language_name, flag, group, group_name, group_flag, top, kind, provider}], languages: […], voice_count}` |
+| `POST` | `/api/tts` | JSON `{text, voice?, speed?, lang?}` → `audio/wav` (Kokoro) or `audio/mpeg` (Edge voices with `edge:` prefix), with `X-Audio-Format`, `X-Duration-Seconds` (Kokoro), `X-Generation-Time`, `X-Cached` headers. |
 | `GET` | `/docs` | Swagger UI |
 
 ```bash
+# Kokoro voice → WAV
 curl -X POST "https://vocalis-tts-xrvwpx4jpjww36595-7860.app.github.dev/api/tts" \
   -H "Content-Type: application/json" \
   -d '{"text": "Hello from Vocalis!", "voice": "af_heart", "speed": 1.0}' \
   --output speech.wav
+
+# Edge Neural voice → MP3 (voice ids come from GET /api/voices)
+curl -X POST "https://vocalis-tts-xrvwpx4jpjww36595-7860.app.github.dev/api/tts" \
+  -H "Content-Type: application/json" \
+  -d '{"text": "Hello from Vocalis!", "voice": "edge:en-US-AvaMultilingualNeural", "speed": 1.0}' \
+  --output speech.mp3
 ```
 
 Errors use `{"detail": "..."}` with status `401` (bad API key), `422` (invalid input) or `503` (model still loading / failed).
@@ -194,13 +212,14 @@ Errors use `{"detail": "..."}` with status `401` (bad API key), `422` (invalid i
 ## Tech stack
 
 - **Frontend:** vanilla HTML, CSS and JavaScript — no build step, no framework, no tracking. Fonts: Sora + Inter (Google Fonts). Neural in-browser engine: `kokoro-js@1.2.1` via jsDelivr.
-- **Backend:** Python 3.12, FastAPI, Uvicorn, `kokoro-onnx==0.6.1` (onnxruntime + espeak-ng phonemizer), NumPy. Docker image based on `python:3.12-slim`.
+- **Backend:** Python 3.12, FastAPI, Uvicorn, `kokoro-onnx==0.6.1` (onnxruntime + espeak-ng phonemizer), `edge-tts==7.4.2` (optional Edge Neural voices), NumPy. Docker image based on `python:3.12-slim`.
 - **Model files:** `kokoro-v1.0.int8.onnx` (~109 MB) and `voices-v1.0.bin` (~27 MB) from the [kokoro-onnx v1.1 release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1).
 
 ## Credits & licenses
 
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) model weights — Apache-2.0. Generated speech is yours to use.
 - [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) — MIT.
+- [edge-tts](https://github.com/rany2/edge-tts) — LGPL-3.0 / MIT; unofficial client for Microsoft Edge's online read-aloud voices. Not affiliated with or endorsed by Microsoft; check Microsoft's terms before commercial use.
 - [kokoro-js](https://github.com/hexgrad/kokoro) / Transformers.js — Apache-2.0.
 - eSpeak NG phonemizer (bundled via `espeakng-loader`) — GPL-3.0 (used as a separate library).
 - Vocalis application code — MIT (or your preferred license).

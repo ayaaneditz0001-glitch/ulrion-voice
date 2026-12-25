@@ -281,6 +281,7 @@
         if (state.engine === 'cloud') {
           ensureVoice();
           renderVoiceButton();
+          updateHint();
           if (!el.voicePop.hidden) renderVoicePopover();
         }
       }
@@ -460,7 +461,7 @@
   }
 
   const ENGINE_HINT = {
-    cloud: () => `Runs on the Vocalis cloud server — ${state.voices.cloud.length || 41} neural voices, no load on your device.`,
+    cloud: () => `Runs on the Vocalis cloud server — ${state.voices.cloud.length || '350+'} neural voices, no load on your device.`,
     neural: () => 'Runs entirely in your browser — the first generation downloads the ~90 MB model once.',
     device: () => 'Uses your device’s built-in voices — instant, private and works offline.',
   };
