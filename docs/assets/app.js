@@ -217,21 +217,25 @@
 
   const STATUS_TEXT = {
     unconfigured: 'Connect cloud server',
-    checking: 'Checking cloud server…',
-    loading: 'Cloud server waking…',
+    checking: 'Checking cloud server\u2026',
+    loading: 'Cloud server waking\u2026',
     online: 'Cloud server online',
     offline: 'Cloud server offline',
+    unreachable: "Can't reach cloud server",
   };
-  const STATUS_DATA = { unconfigured: 'idle', checking: 'loading', loading: 'loading', online: 'online', offline: 'offline' };
+  const STATUS_DATA = { unconfigured: 'idle', checking: 'loading', loading: 'loading', online: 'online', offline: 'offline', unreachable: 'offline' };
 
   function setServerStatus(status, data) {
     state.serverStatus = status;
-    if (data) state.serverInfo = data;
+    if (data && typeof data === 'object' && !data.reason) state.serverInfo = data;
+    if (data && data.reason) state.serverStatusReason = data.reason;
+    else if (status !== 'offline' && status !== 'unreachable') state.serverStatusReason = '';
     el.statusPill.dataset.state = STATUS_DATA[status] || 'idle';
     el.statusText.textContent = STATUS_TEXT[status] || 'Cloud server';
+    const reason = state.serverStatusReason ? ` (${state.serverStatusReason})` : '';
     el.statusPill.title = status === 'online' && state.serverInfo
-      ? `Cloud server online (${state.serverInfo.model_name || 'Kokoro'} · ${state.serverInfo.voice_count || '?'} voices) — click to configure`
-      : 'Cloud server settings — click to configure';
+      ? `Cloud server online (${state.serverInfo.model_name || 'Kokoro'} \u00b7 ${state.serverInfo.voice_count || '?'} voices) \u2014 click to configure`
+      : `Cloud server settings${reason} \u2014 click to configure`;
     el.footerApi.hidden = !state.server.base;
     if (state.server.base) el.footerApi.href = state.server.base + '/docs';
     updateEngineUI();
@@ -294,26 +298,28 @@
     while (true) {
       if (signal && signal.aborted) throw abortError();
       const elapsed = (Date.now() - started) / 1000;
-      if (onProgress) onProgress(`Waking the cloud server… ${Math.floor(elapsed)}s`, Math.min(92, 8 + elapsed * 1.5));
+      if (onProgress) onProgress(`Waking the cloud server\u2026 ${Math.floor(elapsed)}s`, Math.min(92, 8 + elapsed * 1.5));
       const h = await fetchHealth(6500, signal);
       if (signal && signal.aborted) throw abortError();
       if (h.status === 'online') { onServerOnline(h.data); return; }
       if (h.status === 'loading') {
         setServerStatus('loading');
       } else if (h.status === 'offline') {
-        setServerStatus('offline');
+        setServerStatus('offline', { reason: h.error === 'auth' ? 'API key rejected' : (h.http ? 'HTTP ' + h.http : '') });
         if (h.error === 'auth') throw new Error('The cloud server rejected the API key. Open the server settings (top-right) and update the key.');
-        throw new Error('The cloud server is offline right now. Switch to “In-browser AI” or try again shortly.');
+        throw new Error('The cloud server is offline right now. Switch to \u201cIn-browser AI\u201d or try again shortly.');
       } else if (h.status === 'unreachable') {
-        // A sleeping host may not answer with CORS headers for a little while — keep trying briefly.
+        // A sleeping host may not answer for a bit, but DNS/network failures also look like this.
         if (elapsed > 45) {
-          setServerStatus('offline');
-          throw new Error('Could not reach the cloud server. It may be offline — switch to “In-browser AI”, or check the server URL from the status pill.');
+          const reason = h.error === 'timeout' ? 'timeout' : 'network/DNS';
+          setServerStatus('unreachable', { reason });
+          const url = state.server.base || 'the configured server';
+          throw new Error(`Can\u2019t reach the cloud server (${reason}). The server may be running, but this network/DNS can\u2019t resolve or reach ${url}. Try another network/DNS (e.g. 1.1.1.1), or switch to \u201cIn-browser AI\u201d. You can also change the server URL from the status pill.`);
         }
       }
       if (elapsed > 165) {
-        setServerStatus('offline');
-        throw new Error('The cloud server did not wake up in time. Please try again shortly, or switch to “In-browser AI”.');
+        setServerStatus('offline', { reason: 'wake timeout' });
+        throw new Error('The cloud server did not wake up in time. Please try again shortly, or switch to \u201cIn-browser AI\u201d.');
       }
       await sleep(2500);
     }
@@ -1700,7 +1706,8 @@
       pendingServer = { base, key };
       const idle = $('.gen-idle', el.btnServerSave);
       if (idle) idle.textContent = 'Save anyway';
-      setServerResult('Couldn’t reach that server. It may be asleep, still building, or the URL may be wrong. Check the URL, or press “Save anyway” to keep trying in the background.', 'err');
+      const reason = h.error === 'timeout' ? 'timed out' : 'network/DNS error';
+      setServerResult(`Couldn\u2019t reach that server (${reason}). The server may be running, but this network/DNS may be blocking the URL. Check the URL, try another DNS (1.1.1.1), or press \u201cSave anyway\u201d to keep trying in the background.`, 'err');
     }
   }
 
@@ -1999,9 +2006,12 @@
     } else if (h.status === 'loading') {
       setServerStatus('loading', h.data);
       startWakePolling(3500, 180000);
+    } else if (h.status === 'unreachable') {
+      setServerStatus('unreachable', { reason: h.error === 'timeout' ? 'timeout' : 'DNS/network' });
+      startWakePolling(8000, 150000);
+      showToast('Can’t reach the cloud server URL from this network. The server may be up, but your DNS/network is blocking it. Try switching DNS to 1.1.1.1 / 8.8.8.8.', 7000);
     } else {
-      setServerStatus('offline');
-      if (h.status === 'unreachable') startWakePolling(6000, 150000);
+      setServerStatus('offline', { reason: h.error === 'auth' ? 'API key rejected' : (h.http ? 'HTTP ' + h.http : '') });
     }
     updateHint();
   }

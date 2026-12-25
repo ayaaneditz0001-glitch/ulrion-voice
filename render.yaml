@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: ulrion-voice-tts
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: 7860
+      - key: EDGE_TTS_ENABLED
+        value: "1"
+      - key: ALLOWED_ORIGINS
+        value: "*"
