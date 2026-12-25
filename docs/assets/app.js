@@ -530,6 +530,18 @@
         : v.language_name + ' · ' + (v.gender === 'female' ? 'Female' : 'Male') + fav;
   }
 
+  function getRecentVoiceIds(engine) {
+    const raw = store.get('vocalis.recentVoices.' + (engine || state.engine), []);
+    return Array.isArray(raw) ? raw.filter(Boolean).slice(0, 8) : [];
+  }
+  function pushRecentVoice(engine, id) {
+    if (!id) return;
+    const key = 'vocalis.recentVoices.' + (engine || state.engine);
+    const list = getRecentVoiceIds(engine).filter((x) => x !== id);
+    list.unshift(id);
+    store.set(key, list.slice(0, 8));
+  }
+
   function renderVoicePopover() {
     const list = getEngineVoices(state.engine);
     const selectedId = state.voice[state.engine];
@@ -549,10 +561,13 @@
       return;
     }
 
-    // Build groups (favourites first when present)
+    // Build groups (favourites + recently used first when present)
+    const recentIds = getRecentVoiceIds(state.engine);
+    const recentList = recentIds.map((id) => list.find((v) => v.id === id)).filter(Boolean);
     const favList = list.filter((v) => isFavVoice(v.id));
     const groups = new Map();
-    if (favList.length) groups.set('__fav__', { flag: '♥', name: 'Favourites', items: favList, fav: true });
+    if (favList.length) groups.set('__fav__', { flag: '\u2665', name: 'Favourites', items: favList, fav: true });
+    if (recentList.length) groups.set('__recent__', { flag: '\u21BA', name: 'Recently used', items: recentList, recent: true });
     list.forEach((v) => {
       const key = v.group || v.language;
       if (!groups.has(key)) groups.set(key, { flag: v.group_flag || v.flag, name: v.group_name || v.language_name, items: [] });
@@ -561,10 +576,12 @@
 
     const frag = document.createDocumentFragment();
     let filterInput = null;
+    let langSelect = null;
     let noResults = null;
-    if (list.length > 24) {
+    if (list.length > 12) {
       const searchWrap = document.createElement('div');
-      searchWrap.className = 'voice-search';
+      searchWrap.className = 'voice-search voice-search-row';
+
       filterInput = document.createElement('input');
       filterInput.type = 'search';
       filterInput.autocomplete = 'off';
@@ -572,22 +589,45 @@
       filterInput.placeholder = 'Search ' + list.length + ' voices \u2014 name, accent, language\u2026';
       filterInput.setAttribute('aria-label', 'Search voices');
       filterInput.value = state.voiceQuery || '';
-      searchWrap.append(filterInput);
+
+      langSelect = document.createElement('select');
+      langSelect.className = 'voice-lang-filter';
+      langSelect.setAttribute('aria-label', 'Filter by language');
+      const optAll = document.createElement('option');
+      optAll.value = 'all';
+      optAll.textContent = 'All languages';
+      langSelect.append(optAll);
+      const seen = new Set();
+      list.forEach((v) => {
+        const code = (v.group || v.language || 'other').toLowerCase();
+        if (seen.has(code)) return;
+        seen.add(code);
+        const o = document.createElement('option');
+        o.value = code;
+        o.textContent = (v.group_flag || v.flag || '') + ' ' + (v.group_name || v.language_name || code);
+        langSelect.append(o);
+      });
+      langSelect.value = state.voiceLangFilter || 'all';
+      if (langSelect.value !== 'all' && !seen.has(langSelect.value)) langSelect.value = 'all';
+
+      searchWrap.append(filterInput, langSelect);
       el.voicePop.append(searchWrap);
+
       noResults = document.createElement('div');
       noResults.className = 'voice-empty-filter';
       noResults.hidden = true;
-      noResults.textContent = 'No voices match that search.';
+      noResults.textContent = 'No voices match that filter.';
       el.voicePop.append(noResults);
     }
+
     groups.forEach((group) => {
       const section = document.createElement('div');
-      section.className = 'voice-group' + (group.fav ? ' fav-group' : '');
+      section.className = 'voice-group' + (group.fav ? ' fav-group' : '') + (group.recent ? ' recent-group' : '');
 
       const head = document.createElement('div');
       head.className = 'voice-group-title';
       const flagEl = document.createElement('span');
-      flagEl.textContent = group.flag || '•';
+      flagEl.textContent = group.flag || '\u2022';
       const nameEl = document.createElement('span');
       nameEl.textContent = group.name;
       const countEl = document.createElement('span');
@@ -607,7 +647,8 @@
         btn.setAttribute('aria-selected', selected ? 'true' : 'false');
         btn.dataset.voiceId = v.id;
         btn.dataset.search = [v.name, v.language_name, v.group_name || '', v.provider || '', v.gender, isFavVoice(v.id) ? 'favourite favorite' : ''].join(' ').toLowerCase();
-        btn.title = v.name + ' — ' + v.language_name + (v.provider ? ' · ' + v.provider : '');
+        btn.dataset.lang = ((v.group || v.language || 'other') + '').toLowerCase();
+        btn.title = v.name + ' \u2014 ' + v.language_name + (v.provider ? ' \u00b7 ' + v.provider : '');
 
         const av = document.createElement('span');
         av.className = 'voice-avatar';
@@ -623,7 +664,7 @@
         if (v.top) {
           const star = document.createElement('span');
           star.className = 'vi-star';
-          star.textContent = '★ Top';
+          star.textContent = '\u2605 Top';
           nm.append(star);
         }
         const sub = document.createElement('span');
@@ -631,7 +672,7 @@
         const genderText = v.gender === 'female' ? 'Female' : 'Male';
         sub.textContent = v.kind === 'device'
           ? 'System voice'
-          : v.kind === 'edge' ? (genderText + ' · Edge Neural') : genderText;
+          : v.kind === 'edge' ? (genderText + ' \u00b7 Edge Neural') : genderText;
         meta.append(nm, sub);
 
         const actions = document.createElement('span');
@@ -659,26 +700,28 @@
     });
     el.voicePop.append(frag);
 
-    if (filterInput) {
-      const applyFilter = () => {
-        state.voiceQuery = filterInput.value;
-        const terms = filterInput.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-        let shown = 0;
-        $$('.voice-group', el.voicePop).forEach((section) => {
-          let any = false;
-          $$('.voice-item', section).forEach((item) => {
-            const hay = item.dataset.search || '';
-            const match = !terms.length || terms.every((t) => hay.indexOf(t) >= 0);
-            item.hidden = !match;
-            if (match) { any = true; shown++; }
-          });
-          section.hidden = !any;
+    const applyFilter = () => {
+      if (filterInput) state.voiceQuery = filterInput.value;
+      if (langSelect) state.voiceLangFilter = langSelect.value || 'all';
+      const terms = (state.voiceQuery || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const lang = (state.voiceLangFilter || 'all').toLowerCase();
+      let shown = 0;
+      $$('.voice-group', el.voicePop).forEach((section) => {
+        let any = false;
+        $$('.voice-item', section).forEach((item) => {
+          const hay = item.dataset.search || '';
+          const itemLang = (item.dataset.lang || '').toLowerCase();
+          const match = (!terms.length || terms.every((t) => hay.indexOf(t) >= 0)) && (lang === 'all' || itemLang === lang);
+          item.hidden = !match;
+          if (match) { any = true; shown++; }
         });
-        if (noResults) noResults.hidden = shown > 0;
-      };
-      filterInput.addEventListener('input', applyFilter);
-      applyFilter();
-    }
+        section.hidden = !any;
+      });
+      if (noResults) noResults.hidden = shown > 0;
+    };
+    if (filterInput) filterInput.addEventListener('input', applyFilter);
+    if (langSelect) langSelect.addEventListener('change', applyFilter);
+    applyFilter();
   }
 
   function toggleVoicePopover(force) {
@@ -701,6 +744,7 @@
     const engine = state.engine;
     state.voice[engine] = id;
     store.set('vocalis.voice.' + engine, id);
+    pushRecentVoice(engine, id);
     renderVoiceButton();
     $$('.voice-item', el.voicePop).forEach((node) => {
       const on = node.dataset.voiceId === id;

@@ -915,3 +915,18 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
   *, *::before, *::after { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; }
   .bg-blob { animation: none; }
 }
+
+/* Voice filter */
+.voice-search-row { display: flex; gap: 10px; align-items: center; }
+.voice-search-row input { flex: 1 1 220px; }
+.voice-lang-filter {
+  min-width: 180px; max-width: 240px;
+  padding: 12px 14px; border-radius: 12px;
+  border: 1px solid var(--line); background: #120f1f; color: #ece7f6;
+  font: 500 0.86rem/1.2 var(--font-body); outline: none;
+}
+.voice-lang-filter:focus { border-color: rgba(167,139,250,0.55); box-shadow: 0 0 0 3px rgba(167,139,250,0.12); }
+@media (max-width: 720px) {
+  .voice-search-row { flex-direction: column; align-items: stretch; }
+  .voice-lang-filter { max-width: none; width: 100%; }
+}
