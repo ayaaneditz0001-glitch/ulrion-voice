@@ -14,7 +14,7 @@
  * click the engine status pill in the top-right corner → "Cloud server".
  */
 window.ULRION_CONFIG = window.VOCALIS_CONFIG = {
-  apiBase: "https://vocalis-tts-xrvwpx4jpjww36595-7860.app.github.dev",
+  apiBase: "https://notebooks-version-vermont-kissing.trycloudflare.com",
   apiKey: "",
   firebase: {
     apiKey: "AIzaSyDEEKuszfzr1CTk9OzszzhtIO8kWYqQujw",
