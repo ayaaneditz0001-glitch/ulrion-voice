@@ -1113,3 +1113,13 @@ body[data-theme="light"] .auth-menu-item:hover { background: rgba(124,58,237,0.0
 body[data-theme="light"] .site-footer { background: transparent; }
 body[data-theme="light"] .footer-links a { color: #5d5472; }
 body[data-theme="light"] .footer-links a:hover { color: #7c3aed; }
+
+/* Mobile nav scroll fix */
+@media (max-width: 980px) {
+  .nav-links.open {
+    max-height: min(70vh, 420px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+body.auth-locked { overflow: auto !important; }
