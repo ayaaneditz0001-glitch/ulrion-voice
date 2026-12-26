@@ -1044,3 +1044,72 @@ body[data-theme="light"] .orb { opacity: 0.35; }
 body[data-theme="light"] .guide-step-body h3 { color: #1f1830; }
 body[data-theme="light"] .guide-step-body p { color: #5d5472; }
 body[data-theme="light"] .guide-shot { box-shadow: 0 18px 40px -20px rgba(50,30,90,0.2); }
+
+/* Mobile nav */
+.nav-toggle {
+  display: none;
+  width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--line);
+  background: rgba(255,255,255,0.04); color: var(--text);
+  align-items: center; justify-content: center; cursor: pointer; padding: 0;
+}
+.nav-toggle:hover { background: rgba(255,255,255,0.08); }
+.nav-toggle svg { display: block; }
+@media (max-width: 980px) {
+  .nav-toggle { display: inline-flex; }
+  .nav-inner { gap: 10px; }
+  .nav-links {
+    display: none;
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 12px; right: 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    padding: 10px;
+    border-radius: 18px;
+    background: rgba(20, 18, 32, 0.96);
+    border: 1px solid var(--line);
+    box-shadow: 0 20px 50px -20px rgba(0,0,0,0.6);
+    backdrop-filter: blur(16px);
+    z-index: 50;
+  }
+  .nav-links.open { display: flex; }
+  .nav-links a {
+    padding: 12px 14px;
+    border-radius: 12px;
+    color: var(--text);
+  }
+  .nav-links a:hover { background: rgba(255,255,255,0.06); color: var(--text); }
+  .site-header { position: sticky; }
+  .nav-inner { position: relative; }
+}
+body[data-theme="light"] .nav-links { background: rgba(255,255,255,0.96); }
+body[data-theme="light"] .nav-links a:hover { background: rgba(124,58,237,0.06); }
+body[data-theme="light"] .nav-toggle { background: rgba(124,58,237,0.06); color: #4c1d95; }
+
+/* Light theme fixes */
+body[data-theme="light"] .hero-title,
+body[data-theme="light"] .section-title,
+body[data-theme="light"] .guide-step-body h3 { color: #1f1830; }
+body[data-theme="light"] .brand-tag { background: rgba(124,58,237,0.08); color: #6d28d9; border-color: rgba(124,58,237,0.18); }
+body[data-theme="light"] .btn-primary { box-shadow: 0 10px 24px -10px rgba(124,58,237,0.45); }
+body[data-theme="light"] .glass { background: rgba(255,255,255,0.82); border-color: rgba(76,55,120,0.12); box-shadow: 0 10px 30px -18px rgba(50,30,90,0.18); }
+body[data-theme="light"] .feature-card,
+body[data-theme="light"] .faq-item,
+body[data-theme="light"] .step { background: rgba(255,255,255,0.82); }
+body[data-theme="light"] .recent-item,
+body[data-theme="light"] .voice-item { background: rgba(124,58,237,0.03); }
+body[data-theme="light"] .voice-item:hover { background: rgba(124,58,237,0.07); }
+body[data-theme="light"] .voice-item.selected { background: rgba(124,58,237,0.1); border-color: rgba(124,58,237,0.28); }
+body[data-theme="light"] .player-card,
+body[data-theme="light"] .text-card,
+body[data-theme="light"] .settings-card { background: rgba(255,255,255,0.8); }
+body[data-theme="light"] .dialog { background: #fbf9ff; color: #1f1830; }
+body[data-theme="light"] .dialog::backdrop { background: rgba(30,20,50,0.25); }
+body[data-theme="light"] .auth-tab { color: #5d5472; }
+body[data-theme="light"] .auth-tab.active { color: #4c1d95; background: rgba(124,58,237,0.1); }
+body[data-theme="light"] .auth-menu-item { color: #2a223d; }
+body[data-theme="light"] .auth-menu-item:hover { background: rgba(124,58,237,0.06); }
+body[data-theme="light"] .site-footer { background: transparent; }
+body[data-theme="light"] .footer-links a { color: #5d5472; }
+body[data-theme="light"] .footer-links a:hover { color: #7c3aed; }
