@@ -710,6 +710,7 @@
     let filterInput = null;
     let langSelect = null;
     let noResults = null;
+    let topToggle = null;
     if (list.length > 12) {
       const searchWrap = document.createElement('div');
       searchWrap.className = 'voice-search voice-search-row';
@@ -742,7 +743,7 @@
       langSelect.value = state.voiceLangFilter || 'all';
       if (langSelect.value !== 'all' && !seen.has(langSelect.value)) langSelect.value = 'all';
 
-      const topToggle = document.createElement('button');
+      topToggle = document.createElement('button');
       topToggle.type = 'button';
       topToggle.className = 'voice-top-filter' + (state.voiceTopOnly ? ' active' : '');
       topToggle.setAttribute('aria-pressed', state.voiceTopOnly ? 'true' : 'false');
