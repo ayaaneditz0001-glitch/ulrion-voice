@@ -23,6 +23,38 @@
     "Here is a fun fact: the human voice can produce a sound that is barely a whisper, and seconds later a shout heard across a stadium. Now your words can do the same. Write a script, paste an article or compose a poem — then sit back and listen.",
   ];
 
+  /* Short phrases used when auditioning a voice from the picker. */
+  const PREVIEW_TEXTS = {
+    en: 'Hi! This is how I sound in Ulrion Voice. Pretty natural, right?',
+    hi: 'नमस्ते! यह उल्रियन वॉइस में मेरी आवाज़ है।',
+    bn: 'নমস্কার! উলরিয়ন ভয়েসে আমার কণ্ঠ এমন শোনায়।',
+    ta: 'வணக்கம்! உல்ரியன் வாய்ஸில் என் குரல் இப்படி ஒலிக்கும்.',
+    te: 'నమస్తే! ఉల్రియన్ వాయిస్‌లో నా స్వరం ఇలా ఉంటుంది.',
+    mr: 'नमस्कार! उल्रियन व्हॉइसमध्ये माझा आवाज असा आहे.',
+    es: '¡Hola! Así suena mi voz en Ulrion Voice.',
+    fr: 'Bonjour ! Voici à quoi ressemble ma voix dans Ulrion Voice.',
+    de: 'Hallo! So klinge ich in Ulrion Voice.',
+    pt: 'Olá! É assim que eu soo no Ulrion Voice.',
+    it: 'Ciao! Ecco come suono in Ulrion Voice.',
+    nl: 'Hallo! Zo klink ik in Ulrion Voice.',
+    pl: 'Cześć! Tak brzmi mój głos w Ulrion Voice.',
+    ru: 'Привет! Так звучит мой голос в Ulrion Voice.',
+    uk: 'Привіт! Так звучить мій голос в Ulrion Voice.',
+    tr: 'Merhaba! Ulrion Voice’ta sesim böyle geliyor.',
+    ar: 'مرحباً! هكذا يبدو صوتي في Ulrion Voice.',
+    id: 'Halo! Beginilah suara saya di Ulrion Voice.',
+    vi: 'Xin chào! Giọng của tôi trong Ulrion Voice nghe như thế này.',
+    th: 'สวัสดี! นี่คือเสียงของฉันใน Ulrion Voice',
+    ja: 'こんにちは！Ulrion Voiceでの私の声はこんな感じです。',
+    ko: '안녕하세요! Ulrion Voice에서 제 목소리는 이렇게 들립니다.',
+    zh: '你好！这是我在 Ulrion Voice 里的声音。',
+    sv: 'Hej! Så här låter jag i Ulrion Voice.',
+    fa: 'سلام! صدای من در Ulrion Voice این‌گونه است.',
+    ur: 'سلام! Ulrion Voice میں میری آواز ایسی سنائی دیتی ہے۔',
+    he: 'שלום! כך נשמע הקול שלי ב-Ulrion Voice.',
+  };
+  const PREVIEW_FALLBACK = PREVIEW_TEXTS.en;
+
   const TOP_VOICES = new Set(['af_heart', 'af_bella', 'bf_emma', 'af_nicole']);
   const VOICE_LABELS = { af_heart: 'Heart', af_bella: 'Bella', bf_emma: 'Emma' };
 
@@ -148,6 +180,7 @@
     serverInfo: null,
     voices: { cloud: [], neural: NEURAL_VOICES, device: [] },
     voiceQuery: '',
+    voiceTopOnly: false,
     voice: {
       cloud: store.get('vocalis.voice.cloud', 'af_heart'),
       neural: store.get('vocalis.voice.neural', 'af_heart'),
@@ -165,6 +198,104 @@
 
   let pollTimer = 0;
   let toastTimer = 0;
+
+  /* ------------------------------------------------------------------ Voice audition */
+  const preview = { audio: null, url: '', id: '', ctrl: null, btn: null, token: 0, device: false };
+
+  function previewIcon(btn, playing, loading, playingIcon) {
+    if (!btn) return;
+    btn.classList.toggle('playing', !!playing);
+    btn.classList.toggle('loading', !!loading);
+    btn.disabled = false;
+    btn.innerHTML = playing && playingIcon ? playingIcon : ICON_PLAY_SM;
+    const label = playing ? 'Stop preview' : 'Preview voice';
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+  }
+  function stopVoicePreview() {
+    preview.token++;
+    if (preview.ctrl) { try { preview.ctrl.abort(); } catch (e) { /* ignore */ } preview.ctrl = null; }
+    if (preview.audio) {
+      try { preview.audio.pause(); preview.audio.src = ''; } catch (e) { /* ignore */ }
+      preview.audio = null;
+    }
+    if (preview.url) { try { URL.revokeObjectURL(preview.url); } catch (e) { /* ignore */ } preview.url = ''; }
+    if (preview.device && 'speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } }
+    if (preview.btn) previewIcon(preview.btn, false, false);
+    preview.id = '';
+    preview.btn = null;
+    preview.device = false;
+  }
+  function previewTextFor(v) {
+    const code = String((v && (v.group || v.language)) || 'en').toLowerCase().split(/[-_]/)[0];
+    return PREVIEW_TEXTS[code] || PREVIEW_FALLBACK;
+  }
+  function cloudVoiceFor(v) {
+    const cloud = state.voices.cloud || [];
+    if (!cloud.length) return v;
+    return cloud.find((x) => x.id === v.id)
+      || cloud.find((x) => (x.name || '').toLowerCase() === (v.name || '').toLowerCase() && x.language === v.language)
+      || cloud.find((x) => (x.name || '').toLowerCase() === (v.name || '').toLowerCase())
+      || v;
+  }
+  async function togglePreview(v, btn, ev) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    if (preview.id === v.id) { stopVoicePreview(); return; }
+    stopVoicePreview();
+    const token = ++preview.token;
+    preview.id = v.id;
+    preview.btn = btn;
+    const text = previewTextFor(v);
+
+    if (v.kind === 'device') {
+      if (!('speechSynthesis' in window)) { stopVoicePreview(); showToast('Voice preview is not supported in this browser.'); return; }
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = v.language || 'en-US';
+      const sys = (window.speechSynthesis.getVoices() || []).find((x) => x.voiceURI === v.id || (x.name === v.name && (x.lang || '').toLowerCase() === (v.language || '').toLowerCase()))
+        || (window.speechSynthesis.getVoices() || []).find((x) => x.name === v.name);
+      if (sys) u.voice = sys;
+      preview.device = true;
+      previewIcon(btn, true, false, ICON_PAUSE_SM);
+      const done = () => { if (preview.token === token) stopVoicePreview(); };
+      u.onend = done;
+      u.onerror = done;
+      try { window.speechSynthesis.speak(u); } catch (e) { stopVoicePreview(); }
+      return;
+    }
+
+    if (!state.server.base || !isCloudReachable()) {
+      stopVoicePreview();
+      showToast('Voice previews need the cloud server online. Connect the server first.');
+      return;
+    }
+    const target = cloudVoiceFor(v);
+    previewIcon(btn, true, true, ICON_PAUSE_SM);
+    try {
+      const ctrl = new AbortController();
+      preview.ctrl = ctrl;
+      const result = await generateCloud(text, target, 1, { signal: ctrl.signal, onProgress: () => {} });
+      if (preview.token !== token) return;
+      preview.ctrl = null;
+      const url = URL.createObjectURL(result.blob);
+      preview.url = url;
+      const audio = new Audio(url);
+      preview.audio = audio;
+      previewIcon(btn, true, false, ICON_PAUSE_SM);
+      const done = () => { if (preview.token === token) stopVoicePreview(); };
+      audio.onended = done;
+      audio.onerror = done;
+      audio.play().catch(() => {
+        if (preview.token !== token) return;
+        stopVoicePreview();
+        showToast('Tap the preview button again to hear this voice.');
+      });
+    } catch (err) {
+      if (preview.token !== token) return;
+      stopVoicePreview();
+      if (err && err.name === 'AbortError') return;
+      showToast(err && err.message ? err.message : 'Could not preview that voice.');
+    }
+  }
 
   /* ------------------------------------------------------------------ Small UI feedback */
   function showToast(msg, ms) {
@@ -543,6 +674,7 @@
   }
 
   function renderVoicePopover() {
+    stopVoicePreview();
     const list = getEngineVoices(state.engine);
     const selectedId = state.voice[state.engine];
     el.voicePop.replaceChildren();
@@ -610,7 +742,14 @@
       langSelect.value = state.voiceLangFilter || 'all';
       if (langSelect.value !== 'all' && !seen.has(langSelect.value)) langSelect.value = 'all';
 
-      searchWrap.append(filterInput, langSelect);
+      const topToggle = document.createElement('button');
+      topToggle.type = 'button';
+      topToggle.className = 'voice-top-filter' + (state.voiceTopOnly ? ' active' : '');
+      topToggle.setAttribute('aria-pressed', state.voiceTopOnly ? 'true' : 'false');
+      topToggle.textContent = '\u2605 Top picks';
+      topToggle.title = 'Show only the most natural, top-rated voices';
+
+      searchWrap.append(filterInput, langSelect, topToggle);
       el.voicePop.append(searchWrap);
 
       noResults = document.createElement('div');
@@ -646,8 +785,9 @@
         btn.setAttribute('role', 'option');
         btn.setAttribute('aria-selected', selected ? 'true' : 'false');
         btn.dataset.voiceId = v.id;
-        btn.dataset.search = [v.name, v.language_name, v.group_name || '', v.provider || '', v.gender, isFavVoice(v.id) ? 'favourite favorite' : ''].join(' ').toLowerCase();
+        btn.dataset.search = [v.name, v.language_name, v.group_name || '', v.provider || '', v.gender, v.top ? 'top natural popular' : '', isFavVoice(v.id) ? 'favourite favorite' : ''].join(' ').toLowerCase();
         btn.dataset.lang = ((v.group || v.language || 'other') + '').toLowerCase();
+        btn.dataset.top = v.top ? '1' : '0';
         btn.title = v.name + ' \u2014 ' + v.language_name + (v.provider ? ' \u00b7 ' + v.provider : '');
 
         const av = document.createElement('span');
@@ -677,6 +817,13 @@
 
         const actions = document.createElement('span');
         actions.className = 'vi-actions';
+        const previewBtn = document.createElement('button');
+        previewBtn.type = 'button';
+        previewBtn.className = 'vi-preview';
+        previewBtn.setAttribute('aria-label', 'Preview voice');
+        previewBtn.title = 'Preview voice';
+        previewBtn.innerHTML = ICON_PLAY_SM;
+        previewBtn.addEventListener('click', (e) => togglePreview(v, previewBtn, e));
         const favBtn = document.createElement('button');
         favBtn.type = 'button';
         favBtn.className = 'fav-toggle' + (isFavVoice(v.id) ? ' active' : '');
@@ -689,7 +836,7 @@
         const check = document.createElement('span');
         check.className = 'vi-check';
         check.innerHTML = ICON_CHECK;
-        actions.append(favBtn, check);
+        actions.append(previewBtn, favBtn, check);
 
         btn.append(av, meta, actions);
         btn.addEventListener('click', () => chooseVoice(v.id));
@@ -711,7 +858,8 @@
         $$('.voice-item', section).forEach((item) => {
           const hay = item.dataset.search || '';
           const itemLang = (item.dataset.lang || '').toLowerCase();
-          const match = (!terms.length || terms.every((t) => hay.indexOf(t) >= 0)) && (lang === 'all' || itemLang === lang);
+          const match = (!terms.length || terms.every((t) => hay.indexOf(t) >= 0)) && (lang === 'all' || itemLang === lang)
+            && (!state.voiceTopOnly || item.dataset.top === '1');
           item.hidden = !match;
           if (match) { any = true; shown++; }
         });
@@ -721,6 +869,12 @@
     };
     if (filterInput) filterInput.addEventListener('input', applyFilter);
     if (langSelect) langSelect.addEventListener('change', applyFilter);
+    if (topToggle) topToggle.addEventListener('click', () => {
+      state.voiceTopOnly = !state.voiceTopOnly;
+      topToggle.classList.toggle('active', state.voiceTopOnly);
+      topToggle.setAttribute('aria-pressed', state.voiceTopOnly ? 'true' : 'false');
+      applyFilter();
+    });
     applyFilter();
   }
 
@@ -735,6 +889,8 @@
       if (sel) el.voicePop.scrollTop = Math.max(0, sel.offsetTop - 90);
     } else {
       state.voiceQuery = '';
+      state.voiceTopOnly = false;
+      stopVoicePreview();
       el.voicePop.hidden = true;
       el.voiceBtn.setAttribute('aria-expanded', 'false');
     }
@@ -1562,6 +1718,7 @@
       const actions = document.createElement('div');
       actions.className = 'ri-actions';
       const isPlaying = isCurrent && ((Player.mode === 'audio' && !audio.paused) || (Player.mode === 'device' && deviceState === 'speaking'));
+      const canPlay = !!(item.blob || item.engine === 'device');
       const play = document.createElement('button');
       play.type = 'button';
       play.className = 'icon-btn ri-play' + (isPlaying ? ' is-playing' : '');
