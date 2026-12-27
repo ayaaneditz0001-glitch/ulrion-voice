@@ -18,8 +18,9 @@ from tts_core import (
     EDGE_PREFIX,
     VOICE_IDS,
     TTSRequest,
+    _check_rate_limit,
     add_cors,
-    check_api_key,
+    require_user,
     synthesize_edge,
 )
 
@@ -29,7 +30,8 @@ add_cors(app)
 
 @app.api_route("/{path:path}", methods=["POST"])
 async def text_to_speech(body: TTSRequest, request: Request, path: str = "") -> Response:
-    check_api_key(request)
+    user = await require_user(request)
+    _check_rate_limit(user["uid"])
     text = body.text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="Text must not be empty.")

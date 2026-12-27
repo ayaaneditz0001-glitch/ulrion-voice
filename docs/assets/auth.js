@@ -652,6 +652,11 @@ import {
     getUser() { return auth.currentUser; },
     isSignedIn() { return !!auth.currentUser; },
     getUid() { return auth.currentUser ? auth.currentUser.uid : null; },
+    async getIdToken(force) {
+      if (!auth.currentUser) return null;
+      try { return await auth.currentUser.getIdToken(!!force); }
+      catch (e) { return null; }
+    },
     openSignIn(mode) { openDialog(mode || 'signin'); },
     openAccount() { if (auth.currentUser) openAccountDialog(); else openDialog('signin'); },
     requireAuth() {

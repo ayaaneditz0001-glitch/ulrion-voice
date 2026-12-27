@@ -142,6 +142,7 @@
     timeCurrent: $('#time-current'), seek: $('#seek'), timeTotal: $('#time-total'),
     recent: $('#recent'), recentList: $('#recent-list'), clearRecent: $('#btn-clear-recent'),
     dialog: $('#server-dialog'), serverForm: $('#server-form'), serverUrl: $('#server-url'), serverKey: $('#server-key'), serverResult: $('#server-result'),
+    serverBuiltinNote: $('#server-builtin-note'), btnServerCustom: $('#btn-server-custom'), serverCustomFields: $('#server-custom-fields'),
     btnServerX: $('#btn-server-x'), btnServerClose: $('#btn-server-close'), btnServerClear: $('#btn-server-clear'), btnServerSave: $('#btn-server-save'),
     toast: $('#toast'), audio: $('#audio'), footerApi: $('#footer-api'),
   };
@@ -310,7 +311,20 @@
   /* ============================================================================
      CLOUD SERVER CONNECTIVITY
      ========================================================================== */
-  function authHeaders() { return state.server.key ? { 'X-API-Key': state.server.key } : {}; }
+  function isBuiltInServer() {
+    return !!state.server.base && state.server.base === normalizeLoose(CONFIG.apiBase);
+  }
+  async function authHeaders(extra) {
+    const headers = Object.assign({}, extra || {});
+    if (state.server.key) headers['X-API-Key'] = state.server.key;
+    if (isBuiltInServer() && window.UlrionAuth && typeof window.UlrionAuth.getIdToken === 'function') {
+      try {
+        const token = await window.UlrionAuth.getIdToken(false);
+        if (token) headers.Authorization = 'Bearer ' + token;
+      } catch (e) { /* ignore token errors; request will 401 and prompt sign-in */ }
+    }
+    return headers;
+  }
   function isCloudReachable() {
     return !!state.server.base && ['online', 'loading', 'checking'].indexOf(state.serverStatus) >= 0;
   }
@@ -327,8 +341,9 @@
       else outerSignal.addEventListener('abort', onOuter, { once: true });
     }
     try {
+      const headers = await authHeaders({ Accept: 'application/json' });
       const res = await fetch(state.server.base + '/health', {
-        signal: ctrl.signal, cache: 'no-store', headers: Object.assign({ Accept: 'application/json' }, authHeaders()),
+        signal: ctrl.signal, cache: 'no-store', headers,
       });
       let data = null;
       try { data = await res.json(); } catch (e) { /* not JSON */ }
@@ -365,10 +380,9 @@
     el.statusText.textContent = STATUS_TEXT[status] || 'Cloud server';
     const reason = state.serverStatusReason ? ` (${state.serverStatusReason})` : '';
     el.statusPill.title = status === 'online' && state.serverInfo
-      ? `Cloud server online (${state.serverInfo.model_name || 'Kokoro'} \u00b7 ${state.serverInfo.voice_count || '?'} voices) \u2014 click to configure`
-      : `Cloud server settings${reason} \u2014 click to configure`;
-    el.footerApi.hidden = !state.server.base;
-    if (state.server.base) el.footerApi.href = state.server.base + '/docs';
+      ? `Cloud server online (${state.serverInfo.model_name || 'Kokoro'} \u00b7 ${state.serverInfo.voice_count || '?'} voices) \u2014 click for status`
+      : `Cloud server status${reason} \u2014 click for details`;
+    if (el.footerApi) { el.footerApi.hidden = true; el.footerApi.removeAttribute('href'); }
     updateEngineUI();
   }
 
@@ -407,7 +421,8 @@
     if (!state.server.base || state.voices.cloud.length) return;
     const expected = state.server.base;
     try {
-      const res = await fetch(state.server.base + '/api/voices', { cache: 'no-store', headers: { Accept: 'application/json' } });
+      const headers = await authHeaders({ Accept: 'application/json' });
+      const res = await fetch(state.server.base + '/api/voices', { cache: 'no-store', headers });
       if (!res.ok) return;
       const data = await res.json();
       if (state.server.base !== expected) return;
@@ -444,8 +459,10 @@
         if (elapsed > 45) {
           const reason = h.error === 'timeout' ? 'timeout' : 'network/DNS';
           setServerStatus('unreachable', { reason });
-          const url = state.server.base || 'the configured server';
-          throw new Error(`Can\u2019t reach the cloud server (${reason}). The server may be running, but this network/DNS can\u2019t resolve or reach ${url}. Try another network/DNS (e.g. 1.1.1.1), or switch to \u201cIn-browser AI\u201d. You can also change the server URL from the status pill.`);
+          const detail = isBuiltInServer()
+            ? 'The speech server may be running, but this network/DNS can\u2019t reach it.'
+            : `The server may be running, but this network/DNS can\u2019t resolve or reach ${state.server.base || 'the configured server'}.`;
+          throw new Error(`Can\u2019t reach the cloud server (${reason}). ${detail} Try another network/DNS (e.g. 1.1.1.1), or switch to \u201cIn-browser AI\u201d.`);
         }
       }
       if (elapsed > 165) {
@@ -985,10 +1002,11 @@
 
       let res;
       try {
+        const headers = await authHeaders({ 'Content-Type': 'application/json', Accept: 'audio/wav' });
         res = await fetch(state.server.base + '/api/tts', {
           method: 'POST',
           signal,
-          headers: Object.assign({ 'Content-Type': 'application/json', Accept: 'audio/wav' }, authHeaders()),
+          headers,
           body: JSON.stringify({ text, voice: voice.id, speed }),
         });
       } catch (err) {
@@ -1001,7 +1019,7 @@
           continue;
         }
         setServerStatus('offline');
-        throw new Error('Could not reach the cloud server. It may be offline — switch to “In-browser AI”, or check the server URL from the status pill.');
+        throw new Error('Could not reach the cloud server. It may be offline — switch to “In-browser AI” and try again.');
       }
 
       if (res.ok) {
@@ -1027,10 +1045,14 @@
         }
         throw new Error('The cloud server is still starting up. Please try again in a moment, or switch to “In-browser AI”.');
       }
-      if (res.status === 401 || res.status === 403) {
-        setServerStatus('offline');
-        throw new Error('The cloud server rejected the API key. Open the server settings (top-right) and check the key.');
+      if (res.status === 401) {
+        if (window.UlrionAuth && typeof window.UlrionAuth.openSignIn === 'function') {
+          try { window.UlrionAuth.openSignIn('signin'); } catch (e) { /* ignore */ }
+        }
+        throw new Error(detail || 'Please sign in again to use the cloud server.');
       }
+      if (res.status === 403) throw new Error(detail || 'This account is not allowed to use the cloud server.');
+      if (res.status === 429) throw new Error(detail || 'Too many requests. Please wait a moment and try again.');
       if (res.status === 422) throw new Error(detail || 'The cloud server could not process that request.');
       throw new Error(detail ? `Cloud server error: ${detail}` : `The cloud server returned an error (HTTP ${res.status}).`);
     }
@@ -1796,28 +1818,59 @@
     if (busy) busy.hidden = !testing;
   }
 
+  function updateServerDialogMode(builtIn) {
+    if (el.serverBuiltinNote) el.serverBuiltinNote.hidden = !builtIn;
+    if (el.btnServerCustom) el.btnServerCustom.hidden = !builtIn;
+    if (el.serverCustomFields) el.serverCustomFields.hidden = !!builtIn;
+    if (el.btnServerClear) {
+      el.btnServerClear.hidden = !!builtIn;
+      el.btnServerClear.textContent = CONFIG.apiBase ? 'Use built-in server' : 'Remove server';
+    }
+    if (el.btnServerSave) el.btnServerSave.hidden = !!builtIn;
+    if (el.btnServerClose) el.btnServerClose.textContent = builtIn ? 'Close' : 'Cancel';
+  }
+
   function openServerDialog() {
-    el.serverUrl.value = state.server.base || '';
-    el.serverKey.value = state.server.key || '';
+    const builtIn = isBuiltInServer();
+    el.serverUrl.value = builtIn ? '' : (state.server.base || '');
+    el.serverKey.value = builtIn ? '' : (state.server.key || '');
+    updateServerDialogMode(builtIn);
     pendingServer = null;
     setServerTesting(false);
     const idle = $('.gen-idle', el.btnServerSave);
     if (idle) idle.textContent = 'Test & save';
+    const map = builtIn ? {
+      online: ['Connected to the built-in cloud server — ready when you’re signed in.', 'ok'],
+      loading: ['The cloud server is starting up right now.', 'info'],
+      checking: ['Checking the cloud server…', 'info'],
+      offline: ['The cloud server isn’t responding right now.', 'err'],
+      unreachable: ['Can’t reach the cloud server from this network right now.', 'err'],
+    } : {
+      online: ['Connected — the cloud engine is ready to use.', 'ok'],
+      loading: ['Server reached — it’s waking up right now.', 'info'],
+      checking: ['Checking the server…', 'info'],
+      offline: ['The saved server isn’t responding right now.', 'err'],
+      unreachable: ['Can’t reach the saved server from this network right now.', 'err'],
+    };
     if (state.server.base) {
-      const map = {
-        online: ['Connected — the cloud engine is ready to use.', 'ok'],
-        loading: ['Server reached — it’s waking up right now.', 'info'],
-        checking: ['Checking the server…', 'info'],
-        offline: ['The saved server isn’t responding right now.', 'err'],
-      };
       const m = map[state.serverStatus];
       if (m) setServerResult(m[0], m[1]);
     } else {
-      setServerResult('No server connected yet. Paste the URL of your Ulrion Voice backend below — it’s a one-click Docker app (see backend/README.md).', 'info');
+      setServerResult('No cloud server is connected yet. Paste the URL of your own Ulrion Voice backend below.', 'info');
     }
     if (typeof el.dialog.showModal === 'function') { if (!el.dialog.open) el.dialog.showModal(); }
     else el.dialog.setAttribute('open', '');
-    setTimeout(() => { try { el.serverUrl.focus(); el.serverUrl.select(); } catch (e) { /* ignore */ } }, 60);
+    if (!builtIn) {
+      setTimeout(() => { try { el.serverUrl.focus(); el.serverUrl.select(); } catch (e) { /* ignore */ } }, 60);
+    }
+  }
+
+  function startCustomServerEntry() {
+    updateServerDialogMode(false);
+    el.serverUrl.value = '';
+    el.serverKey.value = '';
+    setServerResult('Enter your self-hosted Ulrion Voice backend URL below.', 'info');
+    setTimeout(() => { try { el.serverUrl.focus(); } catch (e) { /* ignore */ } }, 40);
   }
 
   function closeServerDialog() {
@@ -2055,7 +2108,10 @@
         // Clear local in-memory history view; Firestore will resync on next sign-in.
         // Keep nothing sensitive around.
         state.history = [];
+        state.voices.cloud = [];
         renderHistory();
+      } else if (state.server.base && state.serverStatus === 'online' && !state.voices.cloud.length) {
+        loadCloudVoices();
       }
       updateHistorySyncBadge(signedIn);
     });
@@ -2141,6 +2197,7 @@
     el.btnServerX.addEventListener('click', closeServerDialog);
     el.btnServerClose.addEventListener('click', closeServerDialog);
     el.btnServerClear.addEventListener('click', onServerRemove);
+    if (el.btnServerCustom) el.btnServerCustom.addEventListener('click', startCustomServerEntry);
     el.dialog.addEventListener('click', (e) => { if (e.target === el.dialog) closeServerDialog(); });
 
     document.addEventListener('keydown', (e) => {
@@ -2213,7 +2270,7 @@
     } else if (h.status === 'unreachable') {
       setServerStatus('unreachable', { reason: h.error === 'timeout' ? 'timeout' : 'DNS/network' });
       startWakePolling(8000, 150000);
-      showToast('Can’t reach the cloud server URL from this network. The server may be up, but your DNS/network is blocking it. Try switching DNS to 1.1.1.1 / 8.8.8.8.', 7000);
+      showToast('Can’t reach the cloud server from this network. The server may be up, but your DNS/network is blocking it. Try switching DNS to 1.1.1.1 / 8.8.8.8.', 7000);
     } else {
       setServerStatus('offline', { reason: h.error === 'auth' ? 'API key rejected' : (h.http ? 'HTTP ' + h.http : '') });
     }

@@ -3,8 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
+import json
 import os
+import re
 import time
+import urllib.error
+import urllib.request
 from collections import OrderedDict
 from typing import Any
 
@@ -21,7 +27,7 @@ except ImportError:  # pragma: no cover
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from tts_voices import VOICES
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 MAX_TEXT_LENGTH = 5000
 EDGE_PREFIX = "edge:"
 EDGE_TTS_TIMEOUT = max(5.0, float(os.getenv("EDGE_TTS_TIMEOUT", "45")))
@@ -29,13 +35,35 @@ API_KEY = os.getenv("API_KEY", "").strip()
 CACHE_SIZE = 16
 STARTED_AT = time.time()
 
+# Firebase config (the web API key is public by design and already ships in the
+# site's config.js; it is only used here to validate ID tokens with Google).
+DEFAULT_FIREBASE_API_KEY = "AIzaSyDEEKuszfzr1CTk9OzszzhtIO8kWYqQujw"
+FIREBASE_API_KEY = os.getenv("FIREBASE_API_KEY", "").strip() or DEFAULT_FIREBASE_API_KEY
+REQUIRE_FIREBASE_AUTH = os.getenv("REQUIRE_FIREBASE_AUTH", "1").strip().lower() not in (
+    "0", "false", "no", "off",
+)
+ALLOWED_UIDS = {x.strip() for x in os.getenv("ALLOWED_UIDS", "").split(",") if x.strip()}
+ALLOWED_EMAILS = {
+    x.strip().lower() for x in os.getenv("ALLOWED_EMAILS", "").split(",") if x.strip()
+}
+RATE_LIMIT_PER_MINUTE = max(0, int(os.getenv("RATE_LIMIT_PER_MINUTE", "30")))
+
 VOICE_IDS = {v["id"] for v in VOICES}
 CACHE: "OrderedDict[str, bytes]" = OrderedDict()
 
+# Only the Ulrion Voice site (and local dev servers) may call the API from a browser.
+DEFAULT_ALLOWED_ORIGINS = "https://ayaaneditz0001-glitch.github.io"
 ALLOWED_ORIGINS = [
-    o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()
+    o.strip().rstrip("/")
+    for o in os.getenv("ALLOWED_ORIGINS", DEFAULT_ALLOWED_ORIGINS).split(",")
+    if o.strip()
 ]
+LOCAL_ORIGIN_RE = re.compile(r"^http://(localhost|127\.0\.0\.1)(:\d+)?$")
 EXPOSE_HEADERS = "X-Duration-Seconds,X-Voice,X-Audio-Format,X-Generation-Time,X-Cached"
+
+_TOKEN_CACHE: "OrderedDict[str, tuple[str, float, str]]" = OrderedDict()
+_TOKEN_CACHE_MAX = 128
+_RATE_BUCKETS: dict[str, list[float]] = {}
 
 
 class TTSRequest(BaseModel):
@@ -46,13 +74,24 @@ class TTSRequest(BaseModel):
 
 
 def add_cors(app: Any) -> None:
+    wildcard = "*" in ALLOWED_ORIGINS
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=ALLOWED_ORIGINS,
+        allow_origins=["*"] if wildcard else ALLOWED_ORIGINS,
+        allow_origin_regex=None if wildcard else LOCAL_ORIGIN_RE.pattern,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["*"],
         expose_headers=[h.strip() for h in EXPOSE_HEADERS.split(",")],
     )
+
+
+def check_origin(request: Request) -> None:
+    origin = (request.headers.get("origin") or "").strip().rstrip("/")
+    if not origin or "*" in ALLOWED_ORIGINS:
+        return
+    if origin in ALLOWED_ORIGINS or LOCAL_ORIGIN_RE.match(origin):
+        return
+    raise HTTPException(status_code=403, detail="This origin is not allowed to use the cloud server.")
 
 
 def check_api_key(request: Request) -> None:
@@ -64,6 +103,112 @@ def check_api_key(request: Request) -> None:
         supplied = auth[7:].strip()
     if supplied != API_KEY:
         raise HTTPException(status_code=401, detail="Invalid or missing API key.")
+
+
+def _decode_jwt_payload(token: str) -> dict[str, Any] | None:
+    try:
+        seg = token.split(".")[1]
+        seg += "=" * (-len(seg) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(seg.encode("ascii")).decode("utf-8"))
+        return payload if isinstance(payload, dict) else None
+    except Exception:
+        return None
+
+
+def _firebase_lookup(token: str) -> dict[str, str]:
+    """Validate a Firebase ID token with Google Identity Toolkit."""
+    url = f"https://identitytoolkit.googleapis.com/v1/accounts:lookup?key={FIREBASE_API_KEY}"
+    data = json.dumps({"idToken": token}).encode("utf-8")
+    req = urllib.request.Request(
+        url, data=data, headers={"Content-Type": "application/json"}, method="POST"
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise HTTPException(
+            status_code=401,
+            detail="Please sign in to use the cloud server (your session may have expired).",
+        ) from exc
+    except Exception as exc:  # network / timeout / bad JSON
+        raise HTTPException(
+            status_code=401,
+            detail="Could not verify your sign-in right now. Please sign in again.",
+        ) from exc
+    users = payload.get("users") or []
+    if not users:
+        raise HTTPException(
+            status_code=401,
+            detail="Please sign in to use the cloud server (your session may have expired).",
+        )
+    user = users[0]
+    return {"uid": str(user.get("localId") or ""), "email": str(user.get("email") or "")}
+
+
+def _check_user_allowed(user: dict[str, str]) -> None:
+    uid = user.get("uid", "")
+    email = (user.get("email") or "").lower()
+    if ALLOWED_UIDS and uid not in ALLOWED_UIDS:
+        raise HTTPException(status_code=403, detail="This account is not allowed to use the cloud server.")
+    if ALLOWED_EMAILS and email not in ALLOWED_EMAILS:
+        raise HTTPException(status_code=403, detail="This account is not allowed to use the cloud server.")
+
+
+def _check_rate_limit(uid: str) -> None:
+    if RATE_LIMIT_PER_MINUTE <= 0:
+        return
+    now = time.time()
+    cutoff = now - 60.0
+    hits = [t for t in _RATE_BUCKETS.get(uid, []) if t > cutoff]
+    if len(hits) >= RATE_LIMIT_PER_MINUTE:
+        raise HTTPException(status_code=429, detail="Too many requests. Please wait a moment and try again.")
+    hits.append(now)
+    _RATE_BUCKETS[uid] = hits
+    if len(_RATE_BUCKETS) > 512:
+        for key in list(_RATE_BUCKETS):
+            if key != uid and not any(t > cutoff for t in _RATE_BUCKETS[key]):
+                _RATE_BUCKETS.pop(key, None)
+        while len(_RATE_BUCKETS) > 512:
+            _RATE_BUCKETS.pop(next(iter(_RATE_BUCKETS)), None)
+
+
+async def require_user(request: Request) -> dict[str, str]:
+    """Gate the API: allowed origin + valid Firebase ID token (or legacy API key)."""
+    check_origin(request)
+    if not REQUIRE_FIREBASE_AUTH:
+        return {"uid": "anonymous", "email": ""}
+    if API_KEY:
+        check_api_key(request)
+        return {"uid": "api-key", "email": ""}
+    auth = request.headers.get("authorization", "")
+    if not auth.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="Please sign in to use the cloud server.")
+    token = auth[7:].strip()
+    if not token:
+        raise HTTPException(status_code=401, detail="Please sign in to use the cloud server.")
+    payload = _decode_jwt_payload(token)
+    now = time.time()
+    exp = float((payload or {}).get("exp") or 0)
+    if exp <= now:
+        raise HTTPException(
+            status_code=401,
+            detail="Please sign in to use the cloud server (your session may have expired).",
+        )
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    cached = _TOKEN_CACHE.get(digest)
+    if cached and cached[1] > now:
+        uid, _, email = cached
+        _TOKEN_CACHE.move_to_end(digest)
+        user = {"uid": uid, "email": email}
+    else:
+        user = await asyncio.to_thread(_firebase_lookup, token)
+        ttl = min(exp, now + 300.0)
+        _TOKEN_CACHE[digest] = (user["uid"], ttl, user["email"])
+        _TOKEN_CACHE.move_to_end(digest)
+        while len(_TOKEN_CACHE) > _TOKEN_CACHE_MAX:
+            _TOKEN_CACHE.popitem(last=False)
+    _check_user_allowed(user)
+    return user
 
 
 def edge_rate(speed: float) -> str:
@@ -147,7 +292,7 @@ def health_payload() -> dict[str, Any]:
         "voice_count": len(VOICES),
         "kokoro_voice_count": 0,
         "edge_voice_count": len(VOICES),
-        "auth_required": bool(API_KEY),
+        "auth_required": bool(REQUIRE_FIREBASE_AUTH or API_KEY),
     }
 
 

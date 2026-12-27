@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/styles.css?v=20261227e">
+  <link rel="stylesheet" href="assets/styles.css?v=20261227f">
 </head>
 <body>
 
@@ -96,7 +96,7 @@
             </div>
           </div>
         </div>
-        <button id="status-pill" class="status-pill" type="button" title="Cloud server status — click to configure">
+        <button id="status-pill" class="status-pill" type="button" title="Cloud server status — click for details">
           <span id="status-dot" class="status-dot"></span>
           <span id="status-text">Checking server…</span>
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
@@ -323,30 +323,35 @@
         </div>
         <div>
           <h3 id="server-dialog-title">Cloud server</h3>
-          <p>Connect Ulrion Voice to your own backend for remote neural voices.</p>
+          <p>Status of the Ulrion Voice speech server.</p>
         </div>
         <button type="button" class="icon-btn" id="btn-server-x" aria-label="Close">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
       </div>
 
-      <label class="field">
-        <span>Server URL</span>
-        <input id="server-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://your-space.hf.space">
-        <small>Your Ulrion Voice backend URL, without a trailing slash. Hosted sites must use <code>https://</code>.</small>
-      </label>
+      <p id="server-builtin-note" class="account-note" hidden>Connected to Ulrion Voice’s built-in cloud server. Sign in and start generating — no setup needed.</p>
+      <button type="button" id="btn-server-custom" class="btn-soft small" hidden style="align-self:flex-start">Use your own server instead</button>
 
-      <label class="field">
-        <span>API key <em>(only if your server requires one)</em></span>
-        <input id="server-key" type="password" autocomplete="off" spellcheck="false" placeholder="Optional">
-      </label>
+      <div id="server-custom-fields">
+        <label class="field">
+          <span>Server URL</span>
+          <input id="server-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://your-space.hf.space">
+          <small>Your Ulrion Voice backend URL, without a trailing slash. Hosted sites must use <code>https://</code>.</small>
+        </label>
+
+        <label class="field">
+          <span>API key <em>(only if your server requires one)</em></span>
+          <input id="server-key" type="password" autocomplete="off" spellcheck="false" placeholder="Optional">
+        </label>
+      </div>
 
       <p id="server-result" class="server-result" role="status" aria-live="polite" hidden></p>
 
       <div class="dialog-actions">
         <button type="button" id="btn-server-clear" class="btn-soft">Remove server</button>
         <span class="spacer"></span>
-        <button type="button" id="btn-server-close" class="btn-soft">Cancel</button>
+        <button type="button" id="btn-server-close" class="btn-soft">Close</button>
         <button type="submit" id="btn-server-save" class="btn-primary small">
           <span class="gen-idle">Test &amp; save</span>
           <span class="gen-busy" hidden><span class="spinner" aria-hidden="true"></span> Testing…</span>
@@ -497,7 +502,7 @@
   <!-- Audio output -->
   <audio id="audio" preload="auto"></audio>
 
-  <script src="assets/config.js?v=20261227e"></script>
+  <script src="assets/config.js?v=20261227f"></script>
   <script>
     (function(){
       var key='ulrion.theme';
@@ -533,8 +538,8 @@
       });
     })();
   </script>
-  <script src="assets/pwa.js?v=20261227e" defer></script>
-  <script src="assets/app.js?v=20261227e"></script>
-  <script type="module" src="assets/auth.js?v=20261227e"></script>
+  <script src="assets/pwa.js?v=20261227f" defer></script>
+  <script src="assets/app.js?v=20261227f"></script>
+  <script type="module" src="assets/auth.js?v=20261227f"></script>
 </body>
 </html>
