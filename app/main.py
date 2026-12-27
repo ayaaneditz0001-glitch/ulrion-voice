@@ -8,11 +8,9 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import json
 import os
 import time
 from collections import OrderedDict
-from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
@@ -29,9 +27,11 @@ API_KEY = os.getenv("API_KEY", "").strip()
 CACHE_SIZE = 16
 STARTED_AT = time.time()
 
-_VOICES_PATH = Path(__file__).with_name("voices.json")
-with _VOICES_PATH.open(encoding="utf-8") as _f:
-    VOICES: list[dict[str, Any]] = json.load(_f)
+try:
+    from app.voices import VOICES
+except ImportError:  # pragma: no cover - direct execution fallback
+    from voices import VOICES
+
 VOICE_IDS = {v["id"] for v in VOICES}
 VOICE_MAP = {v["id"]: v for v in VOICES}
 CACHE: "OrderedDict[str, bytes]" = OrderedDict()
