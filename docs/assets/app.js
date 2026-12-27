@@ -130,7 +130,7 @@
   const el = {
     statusPill: $('#status-pill'), statusText: $('#status-text'),
     textarea: $('#text'), charCount: $('#char-count'), counter: $('.counter'),
-    btnSample: $('#btn-sample'), btnClear: $('#btn-clear'),
+    btnSample: $('#btn-sample'), btnClear: $('#btn-clear'), studioCard: $('.studio-card'),
     engineButtons: $('#engine-buttons'), cloudBadge: $('#cloud-badge'),
     voiceBtn: $('#voice-button'), voiceAvatar: $('#voice-avatar'), voiceName: $('#voice-name'), voiceSub: $('#voice-sub'), voicePop: $('#voice-pop'),
     speed: $('#speed'), speedValue: $('#speed-value'), pitchControl: $('#pitch-control'), pitch: $('#pitch'), pitchValue: $('#pitch-value'),
@@ -885,6 +885,7 @@
       if (state.engine === 'cloud' && !state.voices.cloud.length && state.server.base) loadCloudVoices();
       renderVoicePopover();
       el.voicePop.hidden = false;
+      if (el.studioCard) el.studioCard.classList.add('voice-open');
       el.voiceBtn.setAttribute('aria-expanded', 'true');
       const sel = el.voicePop.querySelector('.voice-item.selected');
       if (sel) el.voicePop.scrollTop = Math.max(0, sel.offsetTop - 90);
@@ -893,6 +894,7 @@
       state.voiceTopOnly = false;
       stopVoicePreview();
       el.voicePop.hidden = true;
+      if (el.studioCard) el.studioCard.classList.remove('voice-open');
       el.voiceBtn.setAttribute('aria-expanded', 'false');
     }
   }

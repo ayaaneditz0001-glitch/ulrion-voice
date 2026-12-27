@@ -252,6 +252,10 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .studio { margin-top: 46px; }
 
 .studio-card { border-radius: 30px; }
+/* .glass creates a stacking context (backdrop-filter); lift the whole studio
+   card while the voice picker is open so the popover paints above the player
+   and recent-generation cards that follow it in the DOM. */
+.studio-card.voice-open { z-index: 70; }
 .studio-card::before {
   content: ""; position: absolute; top: -1px; left: 12%; right: 12%; height: 1px; pointer-events: none;
   background: linear-gradient(90deg, transparent, rgba(196, 181, 253, 0.85), rgba(251, 113, 133, 0.8), transparent);
