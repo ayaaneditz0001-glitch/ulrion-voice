@@ -1,11 +1,8 @@
 {
   "functions": {
-    "api/index.py": {
+    "app/main.py": {
       "maxDuration": 60,
-      "includeFiles": "api/voices.json"
+      "includeFiles": "app/voices.json"
     }
-  },
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/api/index" }
-  ]
+  }
 }
