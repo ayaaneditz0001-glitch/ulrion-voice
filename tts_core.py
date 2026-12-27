@@ -104,7 +104,7 @@ async def synthesize_edge(text: str, short_name: str, speed: float) -> bytes:
     if len(text) > 1500:
         attempts, timeout = 2, 24.0
     else:
-        attempts, timeout = 3, 15.0
+        attempts, timeout = 4, 12.0
     last_error = "unknown error"
     for attempt in range(attempts):
         try:
@@ -112,7 +112,7 @@ async def synthesize_edge(text: str, short_name: str, speed: float) -> bytes:
         except Exception as exc:  # noqa: BLE001
             last_error = str(exc) or exc.__class__.__name__
             if attempt < attempts - 1:
-                await asyncio.sleep(0.6 + attempt * 0.8)
+                await asyncio.sleep(0.4 + attempt * 0.5)
     raise RuntimeError(
         f"Microsoft's voice service failed after {attempts} attempts ({last_error}). "
         "Please try again in a moment or pick another voice."
