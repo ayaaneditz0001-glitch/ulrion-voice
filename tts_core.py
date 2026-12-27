@@ -71,11 +71,8 @@ def edge_rate(speed: float) -> str:
     return f"{pct:+d}%"
 
 
-async def synthesize_edge(text: str, short_name: str, speed: float) -> bytes:
-    try:
-        import edge_tts
-    except ImportError as exc:  # pragma: no cover
-        raise RuntimeError("edge-tts is not installed on this server.") from exc
+async def _edge_once(text: str, short_name: str, speed: float, timeout: float) -> bytes:
+    import edge_tts
 
     communicate = edge_tts.Communicate(text, short_name, rate=edge_rate(speed))
     chunks: list[bytes] = []
@@ -86,13 +83,40 @@ async def synthesize_edge(text: str, short_name: str, speed: float) -> bytes:
                 chunks.append(chunk["data"])
 
     try:
-        await asyncio.wait_for(_collect(), timeout=EDGE_TTS_TIMEOUT)
+        await asyncio.wait_for(_collect(), timeout=timeout)
     except asyncio.TimeoutError as exc:
-        raise RuntimeError("The Edge neural voice timed out. Please try again.") from exc
+        raise RuntimeError("timed out waiting for Microsoft's voice service") from exc
     data = b"".join(chunks)
     if not data:
-        raise RuntimeError("The Edge neural voice returned no audio. Try another voice.")
+        raise RuntimeError("Microsoft's voice service returned no audio")
     return data
+
+
+async def synthesize_edge(text: str, short_name: str, speed: float) -> bytes:
+    try:
+        import edge_tts  # noqa: F401
+    except ImportError as exc:  # pragma: no cover
+        raise RuntimeError("edge-tts is not installed on this server.") from exc
+
+    # Microsoft's unofficial Edge read-aloud endpoint occasionally drops the
+    # connection or stalls. Retry a couple of times with a short per-attempt
+    # timeout so a single hang never eats the whole 60s function budget.
+    if len(text) > 1500:
+        attempts, timeout = 2, 24.0
+    else:
+        attempts, timeout = 3, 15.0
+    last_error = "unknown error"
+    for attempt in range(attempts):
+        try:
+            return await _edge_once(text, short_name, speed, timeout)
+        except Exception as exc:  # noqa: BLE001
+            last_error = str(exc) or exc.__class__.__name__
+            if attempt < attempts - 1:
+                await asyncio.sleep(0.6 + attempt * 0.8)
+    raise RuntimeError(
+        f"Microsoft's voice service failed after {attempts} attempts ({last_error}). "
+        "Please try again in a moment or pick another voice."
+    )
 
 
 def service_info() -> dict[str, Any]:
