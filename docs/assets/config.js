@@ -14,7 +14,7 @@
  * click the engine status pill in the top-right corner → "Cloud server".
  */
 window.ULRION_CONFIG = window.VOCALIS_CONFIG = {
-  apiBase: "https://undertake-conservative-charter-silent.trycloudflare.com",
+  apiBase: "https://ulrion-voice-eight.vercel.app",
   apiKey: "",
   firebase: {
     apiKey: "AIzaSyDEEKuszfzr1CTk9OzszzhtIO8kWYqQujw",
