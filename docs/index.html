@@ -6,14 +6,20 @@
   <title>Ulrion Voice — Free Unlimited Text to Speech with Natural AI Voices</title>
   <meta name="description" content="Turn any text into natural, human-like speech for free. 350 neural voices including Kokoro-82M and Edge Neural, plus in-browser AI that runs on your device. No sign-up required, no character billing.">
   <meta name="theme-color" content="#07070c">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ulrion Voice">
   <meta property="og:title" content="Ulrion Voice — Free Natural Text to Speech">
-  <meta property="og:description" content="350 neural voices, in-browser AI fallback, WAV & MP3 downloads. Free, no sign-up, no character quotas.">
+  <meta property="og:description" content="350 neural voices, in-browser AI fallback, WAV & MP3 downloads. Free account, no character quotas.">
   <meta property="og:type" content="website">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238b5cf6'/%3E%3Cstop offset='1' stop-color='%23ec4899'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='17' fill='url(%23g)'/%3E%3Cg fill='white'%3E%3Crect x='13' y='25' width='6' height='14' rx='3'/%3E%3Crect x='23' y='17' width='6' height='30' rx='3'/%3E%3Crect x='33' y='10' width='6' height='44' rx='3'/%3E%3Crect x='43' y='21' width='6' height='22' rx='3'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/styles.css?v=20261227c">
+  <link rel="stylesheet" href="assets/styles.css?v=20261227d">
 </head>
 <body>
 
@@ -29,7 +35,7 @@
   <!-- Navigation -->
   <header class="nav">
     <div class="container nav-inner">
-      <a class="brand" href="#top" aria-label="Ulrion Voice home">
+      <a class="brand" href="index.html" aria-label="Ulrion Voice home">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 64 64" width="30" height="30"><defs><linearGradient id="lg-brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset=".5" stop-color="#e879f9"/><stop offset="1" stop-color="#fb7185"/></linearGradient></defs><rect width="64" height="64" rx="17" fill="url(#lg-brand)"/><g fill="#fff"><rect x="13" y="25" width="6" height="14" rx="3"/><rect x="23" y="17" width="6" height="30" rx="3"/><rect x="33" y="10" width="6" height="44" rx="3"/><rect x="43" y="21" width="6" height="22" rx="3"/></g></svg>
         </span>
@@ -42,10 +48,10 @@
       </button>
 
       <nav class="nav-links" id="nav-links" aria-label="Primary">
-        <a href="#studio">Studio</a>
+        <a href="index.html" aria-current="page">Studio</a>
         <a href="guide.html">Guide</a>
-        <a href="#features">Features</a>
-        <a href="#faq">FAQ</a>
+        <a href="features.html">Features</a>
+        <a href="faq.html">FAQ</a>
       </nav>
 
       <div class="nav-right">
@@ -280,118 +286,6 @@
       </div>
     </section>
 
-    <!-- Features -->
-    <section class="section container" id="features">
-      <div class="section-head">
-        <p class="eyebrow small">Why Ulrion Voice</p>
-        <h2>Everything a voice studio should be.<br><span class="muted-strong">Nothing it shouldn’t.</span></h2>
-      </div>
-      <div class="feature-grid">
-        <article class="feature-card glass">
-          <span class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12c-2-2.7-4-4-6-4a4 4 0 0 0 0 8c2 0 4-1.3 6-4Zm0 0c2-2.7 4-4 6-4a4 4 0 0 1 0 8c-2 0-4-1.3-6-4Z"/></svg>
-          </span>
-          <h3>No character quotas</h3>
-          <p>No accounts, no per-character billing and no watermarks. The free cloud server handles the heavy lifting; if it’s asleep, Kokoro runs in your browser or your device’s voices take over — so the studio keeps working.</p>
-        </article>
-        <article class="feature-card glass">
-          <span class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 13.9 8.6 19.5 10.5 13.9 12.4 12 18 10.1 12.4 4.5 10.5 10.1 8.6 12 3Z"/><path d="M19 15.5v4M17 17.5h4"/><path d="M5 3.5v3M3.5 5h3"/></svg>
-          </span>
-          <h3>Natural AI voices</h3>
-          <p>41 open-source Kokoro-82M voices plus 300+ Microsoft Edge Neural voices across 75+ languages — from crisp narration to multilingual and expressive voices.</p>
-        </article>
-        <article class="feature-card glass">
-          <span class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>
-          </span>
-          <h3>Keep every audio file</h3>
-          <p>Download a clean 24 kHz WAV (Kokoro) or MP3 (Edge Neural) of any generation — ready for AI videos, podcasts, e-learning, games and prototypes.</p>
-        </article>
-        <article class="feature-card glass">
-          <span class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8 7.5 9.5 4.3-1.5 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m9 12 2.2 2.2L15 10.4"/></svg>
-          </span>
-          <h3>Private by design</h3>
-          <p>Your account stores only what's needed for sync (favourites and history metadata). Text is turned into audio in memory and never stored on the TTS server; audio stays on your device.</p>
-        </article>
-      </div>
-    </section>
-
-    <!-- How it works -->
-    <section class="section container" id="how">
-      <div class="section-head">
-        <p class="eyebrow small">How it works</p>
-        <h2>From text to speech in <span class="grad-text">three steps.</span></h2>
-      </div>
-      <ol class="steps">
-        <li class="step glass">
-          <span class="step-num">01</span>
-          <h3>Write or paste your text</h3>
-          <p>Up to 5,000 characters per generation. Hit <em>Sample text</em> if you need a little inspiration.</p>
-        </li>
-        <li class="step glass">
-          <span class="step-num">02</span>
-          <h3>Pick a voice &amp; pace</h3>
-          <p>Choose from 41 Kokoro voices plus 300+ Edge Neural voices across 75+ languages, then fine-tune speed from 0.5× to 2×.</p>
-        </li>
-        <li class="step glass">
-          <span class="step-num">03</span>
-          <h3>Generate, listen, download</h3>
-          <p>Press Generate for instant playback, then download the WAV or MP3. No character quota — just free hosting limits when the cloud server is asleep. Your history and favourites sync to your account.</p>
-        </li>
-      </ol>
-    </section>
-
-    <!-- FAQ -->
-    <section class="section container" id="faq">
-      <div class="section-head">
-        <p class="eyebrow small">FAQ</p>
-        <h2>Questions, answered.</h2>
-      </div>
-      <div class="faq-list">
-        <details class="faq-item glass" open>
-          <summary>Is Ulrion Voice really free and unlimited?<span class="plus" aria-hidden="true"></span></summary>
-          <div class="faq-body"><p>There are no accounts, no credit card and no per-character billing; Kokoro is open source and the in-browser engine runs on your own device with no quota. The free cloud server, however, runs on a free GitHub Codespaces allowance (it sleeps when unused and has a monthly core-hour quota). When it’s asleep or out of quota, the site falls back to running Kokoro in your browser or your device voices, so there is no payment wall — just free-hosting limits on the cloud server.</p></div>
-        </details>
-        <details class="faq-item glass">
-          <summary>What are the three engines?<span class="plus" aria-hidden="true"></span></summary>
-          <div class="faq-body">
-            <p><b>Cloud server</b> — best for phones and low-power devices. It serves 41 open-source Kokoro voices (WAV) plus ~300 Microsoft Edge Neural voices (MP3) across 75+ languages, streamed by the backend through the open-source <code>edge-tts</code> client.</p>
-            <p><b>In-browser AI</b> — Kokoro runs entirely on your device using WebAssembly. The first run downloads a ~90 MB model (cached afterwards); it needs no server at all and includes 28 English voices.</p>
-            <p><b>Device voices</b> — instantly uses the speech voices built into your operating system. Works offline and starts in milliseconds, but the voices sound more robotic and can’t be downloaded.</p>
-          </div>
-        </details>
-        <details class="faq-item glass">
-          <summary>Are the Edge Neural voices official, and can I use them in videos?</summary>
-          <div class="faq-body"><p>The Edge Neural voices come from Microsoft’s consumer Edge “read aloud” service through the unofficial open-source <code>edge-tts</code> client — they are free to try, but not an official API, so availability, voice names and rate limits can change without notice. For personal and hobby AI videos they’re a great free ElevenLabs-style upgrade, especially the <b>★ Top</b> multilingual voices. For commercial or monetized productions, check Microsoft’s terms or use a licensed service (Azure Speech has a free monthly tier); Kokoro voices are Apache-2.0 and safe for commercial use. Server owners can set <code>EDGE_TTS_ENABLED=0</code> to serve Kokoro only.</p></div>
-        </details>
-        <details class="faq-item glass">
-          <summary>Why does the first cloud request sometimes take a while?<span class="plus" aria-hidden="true"></span></summary>
-          <div class="faq-body"><p>Free hosting puts the server to sleep when nobody has used it for a while. The first request wakes it up, which can take up to a minute. Ulrion Voice shows a “waking the server” message while it waits, and everything after that is fast.</p></div>
-        </details>
-        <details class="faq-item glass">
-          <summary>Do I need an account to use Ulrion Voice?<span class="plus" aria-hidden="true"></span></summary>
-          <div class="faq-body"><p>Yes — a free account is required to use the studio. This lets Ulrion Voice sync your recent generations and favourite voices across devices. Sign in with <b>Continue with Google</b> or create a free email account in seconds. Your password is handled entirely by Google Firebase Authentication and never reaches the Ulrion Voice server.</p></div>
-        </details>
-        <details class="faq-item glass">
-          <summary>What gets synced across devices?<span class="plus" aria-hidden="true"></span></summary>
-          <div class="faq-body"><p>When you’re signed in, your <b>favourite voices</b> and your <b>recent generation history</b> (text, voice, engine and settings) sync to your account so they’re available when you sign in on another device. The actual audio files stay on the device where they were generated — you can regenerate them from history with one click. You can clear your history at any time.</p></div>
-        </details>
-        <details class="faq-item glass">
-          <summary>Do you store my text or audio?<span class="plus" aria-hidden="true"></span></summary>
-          <div class="faq-body"><p>Audio is never stored on our servers — it’s generated in memory and delivered to your browser. Your text is held in memory only while being synthesized. If you sign in, Firebase stores your account basics (email, display name, Google profile photo if you use Google) and, for sync, your saved favourites and recent generation metadata (text/voice/settings) in your private Firestore account record. You can delete your account and synced data from <b>Account settings</b>.</p></div>
-        </details>
-        <details class="faq-item glass">
-          <summary>Can I use the generated audio commercially?<span class="plus" aria-hidden="true"></span></summary>
-          <div class="faq-body"><p><b>Kokoro voices: yes.</b> The Kokoro-82M model weights are Apache-2.0 licensed, so speech you generate with Kokoro — on the cloud server or in your browser — is yours to use in videos, podcasts, apps and products. <b>Edge Neural voices:</b> those are synthesized by Microsoft’s consumer Edge read-aloud service via an unofficial client, so they’re great for trying and for personal projects, but for commercial or monetized use rely on Kokoro or a licensed provider.</p></div>
-        </details>
-        <details class="faq-item glass">
-          <summary>Can I host my own Ulrion Voice server?<span class="plus" aria-hidden="true"></span></summary>
-          <div class="faq-body"><p>Absolutely. The <code>backend/</code> folder is a complete FastAPI Docker app that deploys to Hugging Face Spaces (free CPU tier), Render, Fly.io, any VPS, or your own machine. Once it’s running, click the engine status pill in the top-right corner and paste your server URL.</p></div>
-        </details>
-      </div>
-    </section>
   </main>
 
   <!-- Footer -->
@@ -403,12 +297,14 @@
         </span>
         <div>
           <b>Ulrion Voice</b>
-          <p>Free text to speech with Kokoro-82M + Edge Neural voices. No accounts, no character quotas.</p>
+          <p>Free text to speech with Kokoro-82M + Edge Neural voices. Free account, no character quotas.</p>
         </div>
       </div>
       <div class="footer-links">
-        <a href="#studio">Studio</a>
-        <a href="#faq">FAQ</a>
+        <a href="index.html">Studio</a>
+        <a href="guide.html">Guide</a>
+        <a href="features.html">Features</a>
+        <a href="faq.html">FAQ</a>
         <a href="https://ayaaneditz0001-glitch.github.io/ayan_portfolio_/" target="_blank" rel="noopener">Portfolio ↗</a>
         <a id="footer-api" href="#" target="_blank" rel="noopener" hidden>API docs</a>
         <a href="#top">Back to top ↑</a>
@@ -599,7 +495,7 @@
   <!-- Audio output -->
   <audio id="audio" preload="auto"></audio>
 
-  <script src="assets/config.js?v=20261227c"></script>
+  <script src="assets/config.js?v=20261227d"></script>
   <script>
     (function(){
       var key='ulrion.theme';
@@ -608,7 +504,7 @@
         var btn=document.getElementById('theme-toggle');
         if(btn){ btn.setAttribute('aria-label', t==='light' ? 'Switch to dark theme' : 'Switch to light theme'); btn.title = t==='light' ? 'Switch to dark theme' : 'Switch to light theme'; }
         var meta=document.querySelector('meta[name="theme-color"]');
-        if(meta) meta.setAttribute('content', t==='light' ? '#f7f4ff' : '#07070c');
+        if(meta) meta.setAttribute('content', t==='light' ? '#fbf8ff' : '#07070c');
       }
       var saved='dark';
       try { saved = localStorage.getItem(key) || 'dark'; } catch(e) {}
@@ -635,7 +531,8 @@
       });
     })();
   </script>
-  <script src="assets/app.js?v=20261227c"></script>
-  <script type="module" src="assets/auth.js?v=20261227c"></script>
+  <script src="assets/pwa.js?v=20261227d" defer></script>
+  <script src="assets/app.js?v=20261227d"></script>
+  <script type="module" src="assets/auth.js?v=20261227d"></script>
 </body>
 </html>
