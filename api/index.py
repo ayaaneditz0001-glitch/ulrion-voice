@@ -18,6 +18,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel, Field
 
 VERSION = "1.0.0"
@@ -36,6 +37,23 @@ VOICE_MAP = {v["id"]: v for v in VOICES}
 CACHE: "OrderedDict[str, bytes]" = OrderedDict()
 
 app = FastAPI(title="Ulrion Voice TTS API", version=VERSION)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "detail": exc.detail,
+            "debug_path": request.url.path,
+            "debug_root_path": request.scope.get("root_path", ""),
+            "debug_headers": {
+                k: v for k, v in request.headers.items()
+                if k.lower().startswith("x-") or k.lower() in ("host", "referer")
+            },
+        },
+    )
+
 
 ALLOWED_ORIGINS = [
     o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()
