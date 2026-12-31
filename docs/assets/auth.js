@@ -306,6 +306,8 @@ import {
             pitch: typeof v.pitch === 'number' ? v.pitch : 1,
             duration: typeof v.duration === 'number' ? v.duration : 0,
             createdAt: v.createdAt && v.createdAt.toMillis ? v.createdAt.toMillis() : (v.createdAtMs || Date.now()),
+            projectTitle: v.projectTitle || '',
+            sceneCount: typeof v.sceneCount === 'number' ? v.sceneCount : 0,
             remote: true,
             blob: null,
             url: '',
@@ -330,6 +332,8 @@ import {
         speed: typeof item.speed === 'number' ? item.speed : 1,
         pitch: typeof item.pitch === 'number' ? item.pitch : 1,
         duration: typeof item.duration === 'number' ? item.duration : 0,
+        projectTitle: item.projectTitle ? String(item.projectTitle).slice(0, 120) : '',
+        sceneCount: typeof item.sceneCount === 'number' ? item.sceneCount : 0,
         createdAt: serverTimestamp(),
         createdAtMs: Date.now(),
       }, { merge: true });

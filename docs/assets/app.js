@@ -204,7 +204,7 @@
     voiceQuery: '',
     voiceTopOnly: false,
     voice: {
-      cloud: store.get('vocalis.voice.cloud', 'af_heart'),
+      cloud: store.get('vocalis.voice.cloud', 'edge:en-US-AvaNeural'),
       neural: store.get('vocalis.voice.neural', 'af_heart'),
       device: store.get('vocalis.voice.device', ''),
     },
@@ -585,13 +585,25 @@
     return list.find((v) => v.id === id) || list[0] || null;
   }
 
+  function defaultVoiceFor(engine, list) {
+    if (!list || !list.length) return null;
+    const preferred = engine === 'cloud'
+      ? ['edge:en-US-AvaNeural', 'edge:en-US-AriaNeural', 'edge:en-US-AndrewNeural', 'edge:en-US-JennyNeural']
+      : ['af_heart', 'af_bella'];
+    for (let i = 0; i < preferred.length; i++) {
+      const hit = list.find((v) => v.id === preferred[i]);
+      if (hit) return hit;
+    }
+    return list[0];
+  }
+
   function ensureVoice() {
     const engine = state.engine;
     const list = getEngineVoices(engine);
     const cur = state.voice[engine];
     if (cur && list.some((v) => v.id === cur)) return;
     if (!list.length) return;
-    const pick = engine === 'device' ? pickDefaultDeviceVoice(list) : (list.find((v) => v.id === 'af_heart') || list[0]);
+    const pick = engine === 'device' ? pickDefaultDeviceVoice(list) : defaultVoiceFor(engine, list);
     if (!pick) return;
     state.voice[engine] = pick.id;
     store.set('vocalis.voice.' + engine, pick.id);
@@ -1422,7 +1434,7 @@
     let id = (scene.voices && scene.voices[engine]) || '';
     let v = list.find((x) => x.id === id) || null;
     if (!v && engine === state.engine) v = currentVoice();
-    if (!v) v = list.find((x) => x.id === 'af_heart') || list[0] || null;
+    if (!v) v = engine === 'device' ? (list[0] || null) : defaultVoiceFor(engine, list);
     if (v) {
       if (!scene.voices) scene.voices = { cloud: '', neural: '', device: '' };
       scene.voices[engine] = v.id;
@@ -2998,7 +3010,11 @@
       if (!r || !r.id) return;
       const local = localById.get(r.id);
       if (local && local.blob) {
-        merged.push(Object.assign({}, r, { blob: local.blob, url: local.url || '', remote: true }));
+        merged.push(Object.assign({}, r, {
+          blob: local.blob, url: local.url || '', remote: true,
+          projectTitle: r.projectTitle || local.projectTitle || '',
+          sceneCount: r.sceneCount || local.sceneCount || 0,
+        }));
       } else {
         merged.push(Object.assign({}, r, { blob: null, url: '', remote: true }));
       }
