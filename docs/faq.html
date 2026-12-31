@@ -17,9 +17,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/styles.css?v=20261227h">
+  <link rel="stylesheet" href="assets/styles.css?v=20261231a">
   <script>window.ULRION_CONFIG = { apiBase: "" };</script>
-  <script src="assets/config.js?v=20261227h"></script>
+  <script src="assets/config.js?v=20261231a"></script>
 </head>
 <body>
   <div class="page-bg" aria-hidden="true">
@@ -103,7 +103,7 @@
     <section class="hero container page-hero">
       <p class="eyebrow"><span class="eyebrow-spark">✦</span> FAQ</p>
       <h1 class="hero-title">Questions, <span class="gradient-word">answered.</span></h1>
-      <p class="hero-copy">Everything you might want to know about limits, engines, install on your phone, privacy and accounts. Still stuck? The step-by-step guide walks you through the studio.</p>
+      <p class="hero-copy">Everything you might want to know about limits, engines, the four studios, install on your phone, privacy and accounts. Still stuck? The step-by-step guide walks you through the studio.</p>
       <div class="hero-ctas">
         <a href="index.html" class="btn-primary">Open the Studio</a>
         <a href="guide.html" class="btn-ghost">Read the guide</a>
@@ -115,7 +115,15 @@
         <div class="faq-list">
         <details class="faq-item glass" open>
           <summary>Is Ulrion Voice really free and unlimited?<span class="plus" aria-hidden="true"></span></summary>
-          <div class="faq-body"><p>Yes — there are no accounts to pay for, no credit card and no per-character billing. Kokoro is open source and the in-browser engine runs on your own device with no quota. The cloud voices run on a free serverless hosting tier that scales to zero when idle, so the very first request can take a moment to start up. If the cloud server is unreachable, the studio automatically falls back to running Kokoro in your browser or your device voices. No payment wall — just free-hosting limits on the cloud server.</p></div>
+          <div class="faq-body"><p>Yes — there are no accounts to pay for, no credit card and no per-character billing. Kokoro is open source and the in-browser engine runs on your own device with no quota, and the <b>Title Generator, Description Generator and Script Writer are unlimited</b> because they run entirely in your browser. The cloud voices run on a free serverless hosting tier that scales to zero when idle, so the very first request can take a moment to start up. If the cloud server is unreachable, the studio automatically falls back to running Kokoro in your browser or your device voices. No payment wall — just free-hosting limits on the cloud server.</p></div>
+        </details>
+        <details class="faq-item glass">
+          <summary>What are the Title Generator, Description Generator and Script Writer?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="faq-body"><p>They are three extra studios in the left-hand menu of Creator Studio, each with its own colour theme and style.</p><p><b>Title Generator</b> — pick a platform (YouTube, YouTube Shorts, Instagram Reels or Instagram Post), a style (Viral, Curiosity, How-to, Listicle, Story or Funny), and get 10, 15 or 20 titles with live character counts against each platform’s recommended limit.</p><p><b>Description Generator</b> — turn a title or topic into a ready-to-paste description with a hook, summary, value bullets, optional chapters, hashtags and YouTube tags, tuned for YouTube, Shorts, Reels or Instagram and six tones. Add your channel name, keywords and a custom call to action.</p><p><b>Script Writer</b> — generate a beat-by-beat script for 15-second Reels, 30-second Shorts, YouTube long-form, storytime, tutorials or promos, with hooks, talking points, visual cues, timestamps and an estimated read time.</p><p>They all connect: send a title or description into the Script Writer as the opening hook, read a finished script in Voiceover Studio, or split it into a multi-scene Creator project with one click.</p></div>
+        </details>
+        <details class="faq-item glass">
+          <summary>Do the content generators use AI credits or send my ideas anywhere?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="faq-body"><p>No. The generators are a free, unlimited, 100% client-side writing engine — there is no paid AI API, no credit meter and no quota. Everything you type stays in your browser and nothing is sent to a server. Results, drafts and your saved titles, descriptions and scripts are stored locally on your device so they are still there when you come back. You can copy any result to the clipboard or save it to your library right from the studio.</p></div>
         </details>
         <details class="faq-item glass">
           <summary>What are the three engines?<span class="plus" aria-hidden="true"></span></summary>
@@ -139,11 +147,11 @@
         </details>
         <details class="faq-item glass">
           <summary>What gets synced across devices?<span class="plus" aria-hidden="true"></span></summary>
-          <div class="faq-body"><p>When you’re signed in, your <b>favourite voices</b> and your <b>recent generation history</b> (text, voice, engine and settings) sync to your account so they’re available when you sign in on another device. The actual audio files stay on the device where they were generated — you can regenerate them from history with one click. You can clear your history at any time.</p></div>
+          <div class="faq-body"><p>When you’re signed in, your <b>favourite voices</b> and your <b>recent generation history</b> (text, voice, engine and settings) sync to your account so they’re available when you sign in on another device. The actual audio files stay on the device where they were generated — you can regenerate them from history with one click. You can clear your history at any time.</p><p>The generator tools are private by default: your saved titles, descriptions and scripts, plus drafts of what you typed, are stored in this browser on this device. They are never uploaded, and you can remove saved items or clear them at any time.</p></div>
         </details>
         <details class="faq-item glass">
           <summary>Do you store my text or audio?<span class="plus" aria-hidden="true"></span></summary>
-          <div class="faq-body"><p>Audio is never stored on our servers — it’s generated in memory and delivered to your browser. Your text is held in memory only while being synthesized. If you sign in, Firebase stores your account basics (email, display name, Google profile photo if you use Google) and, for sync, your saved favourites and recent generation metadata (text/voice/settings) in your private Firestore account record. You can delete your account and synced data from <b>Account settings</b>.</p></div>
+          <div class="faq-body"><p>Audio is never stored on our servers — it’s generated in memory and delivered to your browser. Your text is held in memory only while being synthesized. If you sign in, Firebase stores your account basics (email, display name, Google profile photo if you use Google) and, for sync, your saved favourites and recent generation metadata (text/voice/settings) in your private Firestore account record. You can delete your account and synced data from <b>Account settings</b>. Titles, descriptions and scripts you generate in the content studios never leave your browser at all.</p></div>
         </details>
         <details class="faq-item glass">
           <summary>Can I use the generated audio commercially?<span class="plus" aria-hidden="true"></span></summary>
@@ -347,7 +355,7 @@
       });
     })();
   </script>
-  <script src="assets/pwa.js?v=20261227h" defer></script>
-  <script type="module" src="assets/auth.js?v=20261227h"></script>
+  <script src="assets/pwa.js?v=20261231a" defer></script>
+  <script type="module" src="assets/auth.js?v=20261231a"></script>
 </body>
 </html>

@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ulrion Voice — Free Unlimited Text to Speech with Natural AI Voices</title>
-  <meta name="description" content="Turn any text into natural, human-like speech for free. 350 neural voices including Kokoro-82M and Edge Neural, plus in-browser AI that runs on your device. No sign-up required, no character billing.">
+  <meta name="description" content="Free Creator Studio: turn scripts into natural voiceovers with 350+ neural voices, build multi-scene projects, and generate unlimited YouTube & Instagram titles, descriptions, hashtags and video scripts. No character billing, no credit card.">
   <meta name="theme-color" content="#07070c">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ulrion Voice">
   <meta property="og:title" content="Ulrion Voice — Free Natural Text to Speech">
-  <meta property="og:description" content="350 neural voices, in-browser AI fallback, WAV & MP3 downloads. Free account, no character quotas.">
+  <meta property="og:description" content="Voiceovers, multi-scene projects, title & description generators and a script writer — free, unlimited and synced. 350+ neural voices, WAV & MP3 downloads.">
   <meta property="og:type" content="website">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238b5cf6'/%3E%3Cstop offset='1' stop-color='%23ec4899'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='17' fill='url(%23g)'/%3E%3Cg fill='white'%3E%3Crect x='13' y='25' width='6' height='14' rx='3'/%3E%3Crect x='23' y='17' width='6' height='30' rx='3'/%3E%3Crect x='33' y='10' width='6' height='44' rx='3'/%3E%3Crect x='43' y='21' width='6' height='22' rx='3'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/styles.css?v=20261227h">
+  <link rel="stylesheet" href="assets/styles.css?v=20261231a">
 </head>
 <body>
 
@@ -111,11 +111,12 @@
     <section class="hero container">
       <p class="eyebrow reveal"><span class="eyebrow-spark">✦</span> Free account · Synced across devices · No character quotas</p>
       <h1 class="reveal d1">Give your words a <span class="grad-text">voice.</span></h1>
-      <p class="lede reveal d2">Ulrion Voice is a free creator studio that turns scripts into natural, human-like voiceovers in seconds. Sign in free to build multi-voice scenes, sync your history and favourites across devices — with 300+ neural voices, instant downloads and no character billing.</p>
+      <p class="lede reveal d2">Ulrion Voice is a free creator studio that turns scripts into natural, human-like voiceovers in seconds — then helps you package them with unlimited title, description, hashtag and video-script generators. Sign in free to build multi-voice scenes, sync history and favourites across devices, with 300+ neural voices and no character billing.</p>
       <ul class="hero-chips reveal d3">
         <li><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> No character quotas</li>
         <li><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> 300+ neural voices · 75+ languages</li>
         <li><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Multi-scene creator projects</li>
+        <li><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Free title, description &amp; script generators</li>
         <li><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> WAV &amp; MP3 downloads</li>
         <li><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> History &amp; favourites synced</li>
       </ul>
@@ -142,8 +143,52 @@
       </div>
     </section>
 
-    <!-- Studio -->
-    <section class="studio container" id="studio" aria-label="Text to speech studio" hidden>
+    <!-- Creator Studio -->
+    <section class="studio container" id="studio" aria-label="Ulrion Creator Studio" hidden>
+      <div class="studio-shell" id="studio-shell" data-pane="voice">
+        <!-- Left menu -->
+        <aside class="studio-sidebar glass" aria-label="Creator tools">
+          <div class="sidebar-brand">
+            <span class="sidebar-eyebrow">Creator Studio</span>
+            <b>Workspace</b>
+          </div>
+          <nav class="sidebar-nav" id="sidebar-nav" role="tablist" aria-label="Creator tools" aria-orientation="vertical">
+            <button type="button" class="sidebar-item active" data-pane="voice" role="tab" id="tab-voice" aria-selected="true" aria-controls="pane-voice">
+              <span class="sidebar-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M8 7v10M4 10v4M16 7v10M20 10v4"/></svg></span>
+              <span class="sidebar-txt"><b>Voiceover Studio</b><small>Text to speech · Projects</small></span>
+            </button>
+            <button type="button" class="sidebar-item" data-pane="titles" role="tab" id="tab-titles" aria-selected="false" aria-controls="pane-titles" tabindex="-1">
+              <span class="sidebar-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M4 12h7M4 17h5"/><path d="m17.5 3 .9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6Z"/></svg></span>
+              <span class="sidebar-txt"><b>Title Generator</b><small>YouTube · Reels · Viral hooks</small></span>
+            </button>
+            <button type="button" class="sidebar-item" data-pane="descriptions" role="tab" id="tab-descriptions" aria-selected="false" aria-controls="pane-descriptions" tabindex="-1">
+              <span class="sidebar-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
+              <span class="sidebar-txt"><b>Description Generator</b><small>Captions · Hashtags · Tags</small></span>
+            </button>
+            <button type="button" class="sidebar-item" data-pane="scripts" role="tab" id="tab-scripts" aria-selected="false" aria-controls="pane-scripts" tabindex="-1">
+              <span class="sidebar-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4L16.5 3.5Z"/></svg></span>
+              <span class="sidebar-txt"><b>Script Writer</b><small>Hooks · Shorts · Long-form</small></span>
+            </button>
+          </nav>
+          <div class="sidebar-foot">
+            <span class="sidebar-foot-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="m12 2 2.1 5.6L20 10l-5.9 2.4L12 18l-2.1-5.6L4 10l5.9-2.4L12 2Z"/></svg></span>
+            <div><b>Free &amp; unlimited</b><small>All tools run in your browser — no quotas, no card.</small></div>
+          </div>
+        </aside>
+
+        <!-- Main workspace -->
+        <div class="studio-main">
+          <!-- Pane: Voiceover Studio -->
+          <div class="studio-pane" data-pane="voice" id="pane-voice" role="tabpanel" aria-labelledby="tab-voice">
+            <header class="pane-head">
+              <div class="pane-head-text">
+                <span class="pane-eyebrow">Voiceover Studio</span>
+                <h2>Turn any script into a studio voiceover</h2>
+                <p>Quick single-voice generations or multi-scene Creator projects with a different voice and pause for every scene.</p>
+              </div>
+              <span class="pane-badge">309 voices · WAV &amp; MP3</span>
+            </header>
+
       <div class="studio-card glass">
         <div class="studio-mode-tabs" id="studio-mode-tabs" role="tablist" aria-label="Studio mode">
           <button type="button" class="studio-tab active" data-mode="quick" role="tab" aria-selected="true">
@@ -331,6 +376,308 @@
         </div>
         <ul id="recent-list" class="recent-list"></ul>
       </div>
+          </div>
+          <!-- /Pane: Voiceover Studio -->
+
+          <!-- Pane: Title Generator -->
+          <div class="studio-pane" data-pane="titles" id="pane-titles" role="tabpanel" aria-labelledby="tab-titles" hidden>
+            <header class="pane-head">
+              <div class="pane-head-text">
+                <span class="pane-eyebrow">Title Generator</span>
+                <h2>Titles that make people stop scrolling</h2>
+                <p>Punchy, click-worthy YouTube titles, Shorts hooks and Instagram captions — generated in your browser, as many as you like.</p>
+              </div>
+              <span class="pane-badge">Free · Unlimited</span>
+            </header>
+
+            <div class="tool-card glass tool-titles">
+              <div class="tool-form">
+                <label class="tool-field tool-field-wide" for="title-topic">
+                  <span class="tool-label">Video topic or idea</span>
+                  <input id="title-topic" class="tool-input" type="text" maxlength="120" autocomplete="off" spellcheck="true" placeholder="e.g. grow on Instagram, learn to code, make cold coffee at home">
+                </label>
+                <div class="example-row" aria-label="Example topics">
+                  <span class="example-label">Try:</span>
+                  <button type="button" class="example-chip" data-example-topic="grow on Instagram">grow on Instagram</button>
+                  <button type="button" class="example-chip" data-example-topic="edit videos on your phone">edit videos on your phone</button>
+                  <button type="button" class="example-chip" data-example-topic="learn to code">learn to code</button>
+                  <button type="button" class="example-chip" data-example-topic="make cold coffee at home">make cold coffee at home</button>
+                </div>
+                <div class="tool-row">
+                  <label class="tool-field" for="title-audience">
+                    <span class="tool-label">Audience <em>optional</em></span>
+                    <input id="title-audience" class="tool-input" type="text" maxlength="60" autocomplete="off" placeholder="beginners, creators, students…">
+                  </label>
+                  <label class="tool-field" for="title-count">
+                    <span class="tool-label">How many titles</span>
+                    <select id="title-count" class="tool-select">
+                      <option value="10">10 titles</option>
+                      <option value="15">15 titles</option>
+                      <option value="20">20 titles</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="tool-field">
+                  <span class="tool-label" id="title-platform-label">Platform</span>
+                  <div class="pill-row" id="title-platform" role="group" aria-labelledby="title-platform-label">
+                    <button type="button" class="choice-pill active" data-value="youtube" aria-pressed="true">YouTube</button>
+                    <button type="button" class="choice-pill" data-value="shorts" aria-pressed="false">YouTube Shorts</button>
+                    <button type="button" class="choice-pill" data-value="reels" aria-pressed="false">Instagram Reels</button>
+                    <button type="button" class="choice-pill" data-value="instagram" aria-pressed="false">Instagram Post</button>
+                  </div>
+                </div>
+                <div class="tool-field">
+                  <span class="tool-label" id="title-tone-label">Style / tone</span>
+                  <div class="pill-row" id="title-tone" role="group" aria-labelledby="title-tone-label">
+                    <button type="button" class="choice-pill active" data-value="viral" aria-pressed="true">Viral</button>
+                    <button type="button" class="choice-pill" data-value="curiosity" aria-pressed="false">Curiosity</button>
+                    <button type="button" class="choice-pill" data-value="howto" aria-pressed="false">How-to</button>
+                    <button type="button" class="choice-pill" data-value="listicle" aria-pressed="false">Listicle</button>
+                    <button type="button" class="choice-pill" data-value="story" aria-pressed="false">Story</button>
+                    <button type="button" class="choice-pill" data-value="funny" aria-pressed="false">Funny</button>
+                  </div>
+                </div>
+              </div>
+              <div class="tool-actions">
+                <button type="button" id="btn-title-generate" class="btn-primary tool-generate">
+                  <span class="gen-idle">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M4 12h7M4 17h5"/><path d="m17.5 3 .9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6Z"/></svg>
+                    Generate titles
+                  </span>
+                </button>
+                <button type="button" id="btn-title-copy-all" class="btn-soft" disabled>Copy all</button>
+                <span class="tool-hint">Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to generate · runs locally, unlimited</span>
+              </div>
+            </div>
+
+            <div class="results-panel" id="title-results-wrap">
+              <div class="results-head">
+                <div>
+                  <span class="control-label">Generated titles</span>
+                  <p class="results-sub" id="title-results-meta">Pick a style, add a topic, and press Generate titles.</p>
+                </div>
+              </div>
+              <div id="title-results" class="title-results" aria-live="polite"></div>
+            </div>
+
+            <div class="saved-panel glass" id="title-saved-wrap" data-tool="titles" hidden>
+              <div class="saved-head">
+                <span class="control-label">Saved titles</span>
+                <button type="button" class="ghost-btn" data-saved-act="clear-all">Clear saved</button>
+              </div>
+              <div class="saved-list" id="title-saved"></div>
+            </div>
+          </div>
+          <!-- /Pane: Title Generator -->
+
+          <!-- Pane: Description Generator -->
+          <div class="studio-pane" data-pane="descriptions" id="pane-descriptions" role="tabpanel" aria-labelledby="tab-descriptions" hidden>
+            <header class="pane-head">
+              <div class="pane-head-text">
+                <span class="pane-eyebrow">Description Generator</span>
+                <h2>Descriptions, captions &amp; hashtags that convert</h2>
+                <p>Ready-to-paste descriptions for YouTube videos, Shorts, Reels and Instagram posts — with hashtags, tags and optional chapters.</p>
+              </div>
+              <span class="pane-badge">Free · Unlimited</span>
+            </header>
+
+            <div class="tool-card glass tool-descriptions">
+              <div class="tool-form">
+                <label class="tool-field tool-field-wide" for="desc-topic">
+                  <span class="tool-label">Video title or topic</span>
+                  <input id="desc-topic" class="tool-input" type="text" maxlength="140" autocomplete="off" spellcheck="true" placeholder="e.g. 5 morning habits that changed my life, how I edit videos on my phone">
+                </label>
+                <div class="example-row" aria-label="Example topics">
+                  <span class="example-label">Try:</span>
+                  <button type="button" class="example-chip" data-example-topic="5 morning habits that changed my life">5 morning habits that changed my life</button>
+                  <button type="button" class="example-chip" data-example-topic="how I edit videos on my phone">how I edit videos on my phone</button>
+                  <button type="button" class="example-chip" data-example-topic="street food tour in Mumbai">street food tour in Mumbai</button>
+                  <button type="button" class="example-chip" data-example-topic="beginner guide to filmmaking">beginner guide to filmmaking</button>
+                </div>
+                <div class="tool-row">
+                  <label class="tool-field" for="desc-brand">
+                    <span class="tool-label">Channel, brand or @handle <em>optional</em></span>
+                    <input id="desc-brand" class="tool-input" type="text" maxlength="60" autocomplete="off" placeholder="@yourhandle or channel name">
+                  </label>
+                  <label class="tool-field" for="desc-keywords">
+                    <span class="tool-label">Keywords <em>optional, comma separated</em></span>
+                    <input id="desc-keywords" class="tool-input" type="text" maxlength="120" autocomplete="off" placeholder="editing, capcut, mobile filmmaking">
+                  </label>
+                </div>
+                <label class="tool-field tool-field-wide" for="desc-cta">
+                  <span class="tool-label">Custom call to action <em>optional</em></span>
+                  <input id="desc-cta" class="tool-input" type="text" maxlength="140" autocomplete="off" placeholder="e.g. Subscribe for weekly editing tips — or leave empty and we’ll write one">
+                </label>
+                <div class="tool-field">
+                  <span class="tool-label" id="desc-platform-label">Platform</span>
+                  <div class="pill-row" id="desc-platform" role="group" aria-labelledby="desc-platform-label">
+                    <button type="button" class="choice-pill active" data-value="youtube" aria-pressed="true">YouTube video</button>
+                    <button type="button" class="choice-pill" data-value="shorts" aria-pressed="false">YouTube Shorts</button>
+                    <button type="button" class="choice-pill" data-value="reels" aria-pressed="false">Instagram Reels</button>
+                    <button type="button" class="choice-pill" data-value="instagram" aria-pressed="false">Instagram Post</button>
+                  </div>
+                </div>
+                <div class="tool-field">
+                  <span class="tool-label" id="desc-tone-label">Tone</span>
+                  <div class="pill-row" id="desc-tone" role="group" aria-labelledby="desc-tone-label">
+                    <button type="button" class="choice-pill active" data-value="value" aria-pressed="true">Value-packed</button>
+                    <button type="button" class="choice-pill" data-value="story" aria-pressed="false">Storytelling</button>
+                    <button type="button" class="choice-pill" data-value="funny" aria-pressed="false">Funny</button>
+                    <button type="button" class="choice-pill" data-value="inspiring" aria-pressed="false">Inspiring</button>
+                    <button type="button" class="choice-pill" data-value="educational" aria-pressed="false">Educational</button>
+                    <button type="button" class="choice-pill" data-value="hype" aria-pressed="false">Hype</button>
+                  </div>
+                </div>
+                <div class="tool-field">
+                  <span class="tool-label">Include</span>
+                  <div class="check-row" id="desc-includes">
+                    <label class="check-chip" for="desc-chapters"><input type="checkbox" id="desc-chapters" checked><span>Chapters / timestamps</span></label>
+                    <label class="check-chip" for="desc-hashtags"><input type="checkbox" id="desc-hashtags" checked><span>Hashtags</span></label>
+                    <label class="check-chip" for="desc-tags"><input type="checkbox" id="desc-tags" checked><span>YouTube tags</span></label>
+                  </div>
+                </div>
+              </div>
+              <div class="tool-actions">
+                <button type="button" id="btn-desc-generate" class="btn-primary tool-generate">
+                  <span class="gen-idle">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+                    Generate description
+                  </span>
+                </button>
+                <button type="button" id="btn-desc-copy-all" class="btn-soft" disabled>Copy everything</button>
+                <span class="tool-hint">Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> · runs locally, unlimited</span>
+              </div>
+            </div>
+
+            <div class="results-panel" id="desc-results-wrap">
+              <div class="results-head">
+                <div>
+                  <span class="control-label">Generated description</span>
+                  <p class="results-sub" id="desc-results-meta">Add a title or topic and press Generate description.</p>
+                </div>
+                <div class="results-head-actions">
+                  <button type="button" class="btn-soft small" id="btn-desc-save" disabled>Save</button>
+                  <button type="button" class="btn-soft small" id="btn-desc-to-script" disabled>Turn into a script →</button>
+                </div>
+              </div>
+              <div id="desc-results" class="desc-results" aria-live="polite"></div>
+            </div>
+
+            <div class="saved-panel glass" id="desc-saved-wrap" data-tool="descriptions" hidden>
+              <div class="saved-head">
+                <span class="control-label">Saved descriptions</span>
+                <button type="button" class="ghost-btn" data-saved-act="clear-all">Clear saved</button>
+              </div>
+              <div class="saved-list" id="desc-saved"></div>
+            </div>
+          </div>
+          <!-- /Pane: Description Generator -->
+
+          <!-- Pane: Script Writer -->
+          <div class="studio-pane" data-pane="scripts" id="pane-scripts" role="tabpanel" aria-labelledby="tab-scripts" hidden>
+            <header class="pane-head">
+              <div class="pane-head-text">
+                <span class="pane-eyebrow">Script Writer</span>
+                <h2>Scripts built for retention, beat by beat</h2>
+                <p>Hooks, talking points, visual cues and calls to action for Shorts, Reels and YouTube — then send the script straight to a voiceover.</p>
+              </div>
+              <span class="pane-badge">Free · Unlimited</span>
+            </header>
+
+            <div class="tool-card glass tool-scripts">
+              <div class="tool-form">
+                <label class="tool-field tool-field-wide" for="script-topic">
+                  <span class="tool-label">Video topic or idea</span>
+                  <input id="script-topic" class="tool-input" type="text" maxlength="120" autocomplete="off" spellcheck="true" placeholder="e.g. grow on Instagram, learn to code, make cold coffee at home">
+                </label>
+                <div class="example-row" aria-label="Example topics">
+                  <span class="example-label">Try:</span>
+                  <button type="button" class="example-chip" data-example-topic="grow on Instagram">grow on Instagram</button>
+                  <button type="button" class="example-chip" data-example-topic="learn to code">learn to code</button>
+                  <button type="button" class="example-chip" data-example-topic="make cold coffee at home">make cold coffee at home</button>
+                  <button type="button" class="example-chip" data-example-topic="stay productive working from home">stay productive working from home</button>
+                </div>
+                <label class="tool-field tool-field-wide" for="script-hook">
+                  <span class="tool-label">Opening hook or title <em>optional — we’ll write one if empty</em></span>
+                  <input id="script-hook" class="tool-input" type="text" maxlength="160" autocomplete="off" placeholder="e.g. Stop scrolling — this changes how you think about…">
+                </label>
+                <div class="tool-row">
+                  <label class="tool-field" for="script-audience">
+                    <span class="tool-label">Audience <em>optional</em></span>
+                    <input id="script-audience" class="tool-input" type="text" maxlength="60" autocomplete="off" placeholder="beginners, creators, students…">
+                  </label>
+                  <label class="tool-field" for="script-points">
+                    <span class="tool-label">Key points <em>optional, comma separated, up to 3</em></span>
+                    <input id="script-points" class="tool-input" type="text" maxlength="200" autocomplete="off" placeholder="start small, stay consistent, track progress">
+                  </label>
+                </div>
+                <label class="tool-field tool-field-wide" for="script-cta">
+                  <span class="tool-label">Call to action <em>optional</em></span>
+                  <input id="script-cta" class="tool-input" type="text" maxlength="140" autocomplete="off" placeholder="e.g. Follow for more — or leave empty and we’ll write one">
+                </label>
+                <div class="tool-field">
+                  <span class="tool-label" id="script-format-label">Format</span>
+                  <div class="pill-row" id="script-format" role="group" aria-labelledby="script-format-label">
+                    <button type="button" class="choice-pill active" data-value="short30" aria-pressed="true">Short / Reel · 30s</button>
+                    <button type="button" class="choice-pill" data-value="reel15" aria-pressed="false">Reel / TikTok · 15s</button>
+                    <button type="button" class="choice-pill" data-value="youtube" aria-pressed="false">YouTube long-form</button>
+                    <button type="button" class="choice-pill" data-value="story" aria-pressed="false">Storytime</button>
+                    <button type="button" class="choice-pill" data-value="tutorial" aria-pressed="false">Tutorial / How-to</button>
+                    <button type="button" class="choice-pill" data-value="promo" aria-pressed="false">Product / Promo</button>
+                  </div>
+                </div>
+                <div class="tool-field">
+                  <span class="tool-label" id="script-tone-label">Tone</span>
+                  <div class="pill-row" id="script-tone" role="group" aria-labelledby="script-tone-label">
+                    <button type="button" class="choice-pill active" data-value="energetic" aria-pressed="true">Energetic</button>
+                    <button type="button" class="choice-pill" data-value="calm" aria-pressed="false">Calm</button>
+                    <button type="button" class="choice-pill" data-value="funny" aria-pressed="false">Funny</button>
+                    <button type="button" class="choice-pill" data-value="inspiring" aria-pressed="false">Inspiring</button>
+                    <button type="button" class="choice-pill" data-value="educational" aria-pressed="false">Educational</button>
+                    <button type="button" class="choice-pill" data-value="dramatic" aria-pressed="false">Dramatic</button>
+                  </div>
+                </div>
+              </div>
+              <div class="tool-actions">
+                <button type="button" id="btn-script-generate" class="btn-primary tool-generate">
+                  <span class="gen-idle">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4L16.5 3.5Z"/></svg>
+                    Generate script
+                  </span>
+                </button>
+                <button type="button" id="btn-script-copy" class="btn-soft" disabled>Copy script</button>
+                <span class="tool-hint">Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> · runs locally, unlimited</span>
+              </div>
+            </div>
+
+            <div class="results-panel" id="script-results-wrap">
+              <div class="results-head">
+                <div>
+                  <span class="control-label">Your script</span>
+                  <p class="results-sub" id="script-results-meta">Add a topic, choose a format and press Generate script.</p>
+                </div>
+                <div class="results-head-actions">
+                  <button type="button" class="btn-soft small" id="btn-script-save" disabled>Save</button>
+                  <button type="button" class="btn-soft small" id="btn-script-to-voice" disabled>Read in Voiceover →</button>
+                  <button type="button" class="btn-soft small" id="btn-script-to-project" disabled>Build multi-scene project →</button>
+                </div>
+              </div>
+              <div id="script-results" class="script-results" aria-live="polite"></div>
+            </div>
+
+            <div class="saved-panel glass" id="script-saved-wrap" data-tool="scripts" hidden>
+              <div class="saved-head">
+                <span class="control-label">Saved scripts</span>
+                <button type="button" class="ghost-btn" data-saved-act="clear-all">Clear saved</button>
+              </div>
+              <div class="saved-list" id="script-saved"></div>
+            </div>
+          </div>
+          <!-- /Pane: Script Writer -->
+        </div>
+        <!-- /studio-main -->
+      </div>
+      <!-- /studio-shell -->
     </section>
 
   </main>
@@ -547,7 +894,7 @@
   <!-- Audio output -->
   <audio id="audio" preload="auto"></audio>
 
-  <script src="assets/config.js?v=20261227h"></script>
+  <script src="assets/config.js?v=20261231a"></script>
   <script>
     (function(){
       var key='ulrion.theme';
@@ -583,8 +930,8 @@
       });
     })();
   </script>
-  <script src="assets/pwa.js?v=20261227h" defer></script>
-  <script src="assets/app.js?v=20261227h"></script>
-  <script type="module" src="assets/auth.js?v=20261227h"></script>
+  <script src="assets/pwa.js?v=20261231a" defer></script>
+  <script src="assets/app.js?v=20261231a"></script>
+  <script type="module" src="assets/auth.js?v=20261231a"></script>
 </body>
 </html>

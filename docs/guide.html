@@ -17,9 +17,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/styles.css?v=20261227h">
+  <link rel="stylesheet" href="assets/styles.css?v=20261231a">
   <script>window.ULRION_CONFIG = { apiBase: "" };</script>
-  <script src="assets/config.js?v=20261227h"></script>
+  <script src="assets/config.js?v=20261231a"></script>
 </head>
 <body>
   <div class="page-bg" aria-hidden="true">
@@ -103,9 +103,10 @@
     <section class="hero container guide-hero">
       <p class="eyebrow"><span class="eyebrow-spark">✦</span> Step-by-step guide</p>
       <h1 class="hero-title">How to use <span class="gradient-word">Ulrion Voice</span></h1>
-      <p class="hero-copy">Everything you need — from sign-in to generating speech, saving favourites, and managing your account. Works on PC and mobile.</p>
+      <p class="hero-copy">Everything you need — from sign-in to generating titles, descriptions, scripts and studio voiceovers, saving favourites, and managing your account. Works on PC and mobile.</p>
       <div class="hero-ctas">
         <a href="index.html#studio" class="btn-primary">Open the Studio</a>
+        <a href="index.html#titles" class="btn-ghost">Try the generators</a>
         <a href="#pc-guide" class="btn-ghost">PC guide</a>
       </div>
     </section>
@@ -140,13 +141,23 @@
           <div class="guide-step-num">3</div>
           <div class="guide-step-body">
             <h3>Type text and generate speech</h3>
-            <p>Paste or type your script, choose an engine (Cloud server / In-browser AI / Device voices), adjust speed/pitch, then click <b>Generate</b>. You can download the audio when it's ready.</p>
-            <img class="guide-shot" src="assets/guide/03-studio.png" alt="Ulrion Voice studio with text editor, voice selector, and generate button" loading="lazy">
+            <p>Pick <b>Voiceover Studio</b> in the left-hand menu. Paste or type your script, choose an engine (Cloud server / In-browser AI / Device voices), adjust speed/pitch, then click <b>Generate</b>. You can download the audio when it's ready.</p>
+            <img class="guide-shot" src="assets/guide/03-studio.png" alt="Ulrion Voice Voiceover Studio with left sidebar, text editor, voice selector, and generate button" loading="lazy">
           </div>
         </article>
 
         <article class="guide-step glass">
           <div class="guide-step-num">4</div>
+          <div class="guide-step-body">
+            <h3>Create titles, descriptions and scripts</h3>
+            <p>Switch studios from the left-hand menu (on a phone it becomes a tab row at the top of the studio). In <b>Title Generator</b>, pick a platform and style and press <b>Generate titles</b>. In <b>Description Generator</b>, add a topic and keywords, then copy the description, hashtags and tags together. In <b>Script Writer</b>, choose a format (15s Reel, 30s Short, YouTube long-form, storytime, tutorial or promo) and generate a beat-by-beat script with visual cues. Every generator is free and unlimited, and saves your drafts and saved items in this browser.</p>
+            <p>Use the shortcuts to connect them: <b>Use in script</b> on a title (or <b>Turn into a script</b> on a description) opens the Script Writer with the hook filled in; <b>Read in Voiceover</b> sends the spoken script to Voiceover Studio; <b>Build multi-scene project</b> splits it into scenes, one per beat group, ready to voice and download as one WAV.</p>
+            <img class="guide-shot" src="assets/guide/05-generators.png" alt="Title Generator in Ulrion Voice with the left studio menu, platform and style pills, and generated titles with character counts" loading="lazy">
+          </div>
+        </article>
+
+        <article class="guide-step glass">
+          <div class="guide-step-num">5</div>
           <div class="guide-step-body">
             <h3>Use history and account settings</h3>
             <p>Your recent generations sync to your account (metadata). Open <b>Account settings</b> from the top-right menu to change your name, update password, or delete your account.</p>
@@ -174,8 +185,8 @@
         </div>
         <div class="feature-card glass">
           <div class="feature-icon">🕘</div>
-          <h3>History sync</h3>
-          <p>Recent generations (text + settings) sync across devices. Audio files stay on the device where they were generated — regenerate from history anytime.</p>
+          <h3>History sync &amp; saved libraries</h3>
+          <p>Recent voice generations (text + settings) sync across devices; audio files stay on the device where they were generated. Saved titles, descriptions and scripts stay in this browser’s local library, so keep them handy on the device you use to create.</p>
         </div>
         <div class="feature-card glass">
           <div class="feature-icon">🎛️</div>
@@ -364,7 +375,7 @@
       });
     })();
   </script>
-  <script src="assets/pwa.js?v=20261227h" defer></script>
-  <script type="module" src="assets/auth.js?v=20261227h"></script>
+  <script src="assets/pwa.js?v=20261231a" defer></script>
+  <script type="module" src="assets/auth.js?v=20261231a"></script>
 </body>
 </html>

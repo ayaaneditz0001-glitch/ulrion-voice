@@ -3029,6 +3029,1472 @@
     renderHistory();
   }
 
+  /* ============================================================================
+     CREATOR STUDIO v3 — sidebar workspaces + content generators
+     Title Generator · Description Generator · Script Writer
+     Everything below is free, unlimited and 100% client-side: no API keys,
+     no quotas, no network requests and nothing typed here leaves the browser.
+     ========================================================================== */
+  const CREATOR_PANES = ['voice', 'titles', 'descriptions', 'scripts'];
+  const TOOL_DRAFT_KEY = 'ulrion.tools.v1';
+  const TOOL_PANE_KEY = 'ulrion.pane';
+  const SAVED_KEYS = { titles: 'ulrion.saved.titles', descriptions: 'ulrion.saved.descriptions', scripts: 'ulrion.saved.scripts' };
+  const SAVED_LIMITS = { titles: 30, descriptions: 12, scripts: 12 };
+  const SAVED_UI = {
+    titles: { list: 'title-saved', wrap: 'title-saved-wrap' },
+    descriptions: { list: 'desc-saved', wrap: 'desc-saved-wrap' },
+    scripts: { list: 'script-saved', wrap: 'script-saved-wrap' },
+  };
+
+  function readJSON(key, fallback) {
+    try { const raw = store.get(key, ''); return raw ? JSON.parse(raw) : fallback; }
+    catch (e) { return fallback; }
+  }
+  function writeJSON(key, value) { try { store.set(key, JSON.stringify(value)); } catch (e) { /* storage blocked or full */ } }
+  function randPick(list) { return list[Math.floor(Math.random() * list.length)]; }
+  function shuffleCopy(list) {
+    const arr = list.slice();
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+  function pickDistinct(list, n) { return shuffleCopy(list).slice(0, Math.max(0, n)); }
+  function cleanPhrase(raw, max) {
+    let s = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+    s = s.replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g, '');
+    s = s.replace(/[.!?…]+$/g, '').trim();
+    if (max && s.length > max) s = s.slice(0, max).replace(/\s+\S*$/, '');
+    return s;
+  }
+  function capFirst(s) { s = String(s || ''); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+  function lowerFirst(s) {
+    s = String(s || '');
+    if (!s) return s;
+    // Keep acronyms and camel-case product names (AI, iPhone, YouTube) intact.
+    if (/^[A-Z]{2,}/.test(s) || /^[a-z]+[A-Z]/.test(s)) return s;
+    return s.charAt(0).toLowerCase() + s.slice(1);
+  }
+  function ensurePeriod(s) {
+    s = String(s || '').trim();
+    if (!s) return '';
+    return /[.!?…"'”’)]$/.test(s) ? s : s + '.';
+  }
+  function parseList(raw, max) {
+    return String(raw || '').split(/[,;\n]+/).map((x) => cleanPhrase(x, 80)).filter(Boolean).slice(0, max || 8);
+  }
+  function uniqStrings(list) {
+    const out = [];
+    const seen = new Set();
+    list.forEach((x) => {
+      const v = String(x == null ? '' : x).trim();
+      if (!v) return;
+      const k = v.toLowerCase();
+      if (seen.has(k)) return;
+      seen.add(k); out.push(v);
+    });
+    return out;
+  }
+  function topicWords(topic) {
+    const stop = new Set(['a', 'an', 'the', 'and', 'or', 'but', 'for', 'with', 'without', 'to', 'of', 'in', 'on', 'at', 'by', 'from', 'your', 'you', 'my', 'me', 'our', 'we', 'i', 'it', 'its', 'is', 'are', 'be', 'how', 'why', 'what', 'when', 'where', 'who', 'this', 'that', 'these', 'those', 'so', 'if', 'as', 'than', 'then', 'into', 'about', 'over', 'under', 'after', 'before', 'up', 'down', 'out', 'off', 'do', 'does', 'did', 'can', 'could', 'will', 'would', 'should', 'just', 'very', 'really', 'more', 'most', 'some', 'any', 'all', 'not', 'no', 'yes']);
+    const words = String(topic || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Za-z0-9\s-]/g, ' ').split(/[\s-]+/).map((w) => w.toLowerCase()).filter(Boolean);
+    const meaningful = words.filter((w) => w.length > 1 && !stop.has(w));
+    return { all: words, meaningful: meaningful.length ? meaningful : words };
+  }
+  function hashtagOf(phrase) {
+    const parts = String(phrase || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Za-z0-9\s]/g, ' ').trim().split(/\s+/).filter((w) => w && !/^\d/.test(w));
+    if (!parts.length) return '';
+    const tag = '#' + parts.map((w) => capFirst(w.toLowerCase())).join('');
+    return tag.length > 2 ? tag : '';
+  }
+  async function copyToClipboard(text, okMsg) {
+    text = String(text == null ? '' : text);
+    if (!text) return false;
+    let ok = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); ok = true; }
+    } catch (e) { ok = false; }
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.left = '-1000px'; ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+        ok = document.execCommand('copy');
+        ta.remove();
+      } catch (e2) { ok = false; }
+    }
+    if (ok) showToast(okMsg || 'Copied to clipboard.', 2200);
+    else showToast('Couldn’t copy automatically — select the text and copy it manually.', 3200);
+    return ok;
+  }
+  function flagFieldError(node) {
+    if (!node) return;
+    node.classList.remove('is-error');
+    void node.offsetWidth;
+    node.classList.add('is-error');
+    try { node.focus(); } catch (e) { /* ignore */ }
+    setTimeout(() => { try { node.classList.remove('is-error'); } catch (e) { /* ignore */ } }, 1300);
+  }
+  function setDisabled(id, disabled) { const b = document.getElementById(id); if (b) b.disabled = !!disabled; }
+
+  /* ------------------------------------------------------------------ Titles data */
+  const TITLE_PLATFORMS = {
+    youtube: { label: 'YouTube', limit: 70 },
+    shorts: { label: 'YouTube Shorts', limit: 60 },
+    reels: { label: 'Instagram Reels', limit: 55 },
+    instagram: { label: 'Instagram Post', limit: 55 },
+  };
+  const TITLE_TONES = {
+    viral: { label: 'Viral' }, curiosity: { label: 'Curiosity' }, howto: { label: 'How-to' },
+    listicle: { label: 'Listicle' }, story: { label: 'Story' }, funny: { label: 'Funny' },
+  };
+  const TITLE_TEMPLATES = {
+    viral: [
+      'I tried {topic} for 30 days — here’s what happened',
+      'The {topic} hack nobody talks about',
+      '{Topic}: the truth nobody tells you',
+      'Why 99% of people get {topic} wrong',
+      'Stop doing {topic} like this (do this instead)',
+      'This {topic} trick changed everything',
+      'Nobody expected {topic} to work this well',
+      '{Topic} in 60 seconds — save this before it’s gone',
+      'The fastest way to master {topic} (even as a beginner)',
+      'I can’t believe this {topic} method actually works',
+    ],
+    curiosity: [
+      'What nobody tells you about {topic}',
+      'The hidden side of {topic} most people miss',
+      'Why {topic} isn’t what you think',
+      'I found a weird trick for {topic}',
+      'The {topic} secret experts keep quiet',
+      'Wait… is this the real reason {topic} works?',
+      'What happens when you actually try {topic}',
+      'The one {topic} mistake everyone makes',
+      'Is {topic} worth it? an honest answer',
+      'The untold story behind {topic}',
+    ],
+    howto: [
+      'How to master {topic} (step by step for {audience})',
+      'How to get started with {topic} today',
+      '{Topic} for {audience}: the complete beginner’s guide',
+      'How to make {topic} work for you',
+      'A simple {topic} blueprint that actually works',
+      '{Topic} explained in under {n} minutes',
+      'How I learned {topic} from scratch',
+      'The easiest way to get better at {topic} (no experience needed)',
+      '{n} steps to finally understand {topic}',
+      'How to avoid the biggest mistakes in {topic}',
+    ],
+    listicle: [
+      '{n} {topic} tips that actually work',
+      '{n} things I wish I knew before diving into {topic}',
+      'Top {n} {topic} ideas for {audience}',
+      '{n} {topic} mistakes to avoid',
+      '{n} genius {topic} hacks you’ll wish you knew sooner',
+      '{n} reasons {topic} is worth your time',
+      'My top {n} {topic} secrets (no fluff)',
+      '{n} ways to get better at {topic} fast',
+      '{n} {topic} rules every beginner should know',
+      'From beginner to pro: {n} lessons in {topic}',
+    ],
+    story: [
+      'How {topic} changed everything for me',
+      'I tried {topic} for a week — here’s my honest review',
+      'The day {topic} finally clicked',
+      'What {topic} taught me about life',
+      'My {topic} journey — from zero to confident',
+      'I almost gave up on {topic}… then this happened',
+      'The real story behind {topic}',
+      '{Topic}: what I learned the hard way',
+      'Why I got into {topic} (and why I’ll never stop)',
+      'A year of {topic} in one honest story',
+    ],
+    funny: [
+      '{n} things that only make sense if you’ve tried {topic}',
+      '{Topic}, but make it chaotic',
+      'Me trying {topic} for the first time (a disaster)',
+      'POV: you think you understand {topic}',
+      'If {topic} were a comedy show',
+      '{Topic} fails that will make you feel better about yourself',
+      'Nobody: … me: “let’s try {topic}!”',
+      'The most ridiculous {topic} mistakes (I made them all)',
+      'I asked AI about {topic} and it got weird',
+      '{Topic} bingo: how many have you done?',
+    ],
+  };
+  const TITLE_UNIVERSAL = [
+    '{Topic}: what nobody tells you',
+    'The {topic} mistake that’s costing you',
+    'Why everyone is talking about {topic}',
+    'The beginner’s guide to {topic}',
+    '{n} {topic} hacks you need to try',
+    '{Topic} for {audience}: start here',
+    'I tried {topic} so you don’t have to',
+    'The truth about {topic} (from someone who tried it)',
+  ];
+
+  /* ------------------------------------------------------------------ Descriptions data */
+  const DESC_PLATFORMS = {
+    youtube: {
+      label: 'YouTube video', chapters: true, hashtagLimit: 10,
+      ctas: [
+        'If you found this helpful, hit subscribe and turn on notifications so you don’t miss the next one.',
+        'Enjoyed this? Like the video and subscribe for more — new videos every week.',
+      ],
+      follow: 'More videos like this on {brand}.',
+      closer: 'Thanks for watching — see you in the next one!',
+    },
+    shorts: {
+      label: 'YouTube Shorts', chapters: false, hashtagLimit: 8,
+      ctas: [
+        'Subscribe for more quick tips like this — and share it with someone who needs to see it.',
+        'Follow for more Shorts like this — new tips every week.',
+      ],
+      follow: 'Subscribe to {brand} for more Shorts.',
+      closer: 'Thanks for watching — see you in the next one!',
+    },
+    reels: {
+      label: 'Instagram Reels', chapters: false, hashtagLimit: 12,
+      ctas: [
+        'Save this Reel for later and send it to a friend who needs it.',
+        'Follow for more Reels like this — and save this one so you don’t lose it.',
+      ],
+      follow: 'Follow {brand} for more Reels like this.',
+      closer: 'Save this Reel and share it with a friend!',
+    },
+    instagram: {
+      label: 'Instagram Post', chapters: false, hashtagLimit: 12,
+      ctas: [
+        'Save this post for later and share it with a friend who’d find it useful.',
+        'Follow for more posts like this — and tell me your favourite tip in the comments.',
+      ],
+      follow: 'Follow {brand} for more posts like this.',
+      closer: 'Save this post for later — and share it with someone who needs it!',
+    },
+  };
+  const DESC_TONES = {
+    value: {
+      label: 'Value-packed', tag: 'tips',
+      hooks: [
+        'Here’s everything you need to know about {topic} — without the fluff.',
+        'If you want better results with {topic}, this is the video for you.',
+        '{Topic} doesn’t have to be complicated. Let me show you a simpler way.',
+      ],
+      summaries: [
+        'In this video, I break down {topic} into clear, practical steps you can start using today. No jargon, no guesswork — just the stuff that actually moves the needle.',
+        'We’ll cover the essentials of {topic}, the mistakes most {audience} make, and a simple framework you can copy right away.',
+      ],
+    },
+    story: {
+      label: 'Storytelling', tag: 'storytime',
+      hooks: [
+        'This is the story of how {topic} changed everything for me.',
+        'A few months ago, I knew almost nothing about {topic}. Then something clicked.',
+        'I didn’t expect {topic} to teach me this much — but here we are.',
+      ],
+      summaries: [
+        'In this video, I share what happened when I finally took {topic} seriously: the highs, the setbacks, and the lessons I wish I’d known from day one.',
+        'This is my honest story with {topic} — what worked, what flopped, and what I’d do differently if I started over.',
+      ],
+    },
+    funny: {
+      label: 'Funny', tag: 'funny',
+      hooks: [
+        'I tried {topic} so you can learn from my beautiful mistakes.',
+        'Warning: this video about {topic} contains bad jokes and surprisingly useful tips.',
+        'Nobody asked me to talk about {topic}, and yet here we are.',
+      ],
+      summaries: [
+        'In this video, I stumble my way through {topic} and somehow come out the other side with tips that actually work. Laugh at my pain, steal the good parts.',
+        'Expect zero boring lectures about {topic} — just honest lessons, questionable humour, and a few shortcuts that save you time.',
+      ],
+    },
+    inspiring: {
+      label: 'Inspiring', tag: 'motivation',
+      hooks: [
+        'You’re one decision away from getting {topic} right — and this video is your sign to start.',
+        'If you’ve been putting off {topic}, this is your permission to begin.',
+        'Small steps in {topic} can change more than you think. Here’s how.',
+      ],
+      summaries: [
+        'In this video, I’ll show you how to approach {topic} with a simple plan you can stick to — even on the days when motivation is low.',
+        'We’ll talk about {topic}, why it matters, and the small habits that make progress feel inevitable.',
+      ],
+    },
+    educational: {
+      label: 'Educational', tag: 'learning',
+      hooks: [
+        'In this video, we’re breaking down {topic} step by step — so it finally makes sense.',
+        'Ever wondered how {topic} actually works? Let’s clear it up in a few minutes.',
+        'Here’s a plain-English explanation of {topic}, with examples you can follow along with.',
+      ],
+      summaries: [
+        'By the end of this video, you’ll understand the core ideas behind {topic}, see how they fit together, and know what to try first.',
+        'We’ll go through {topic} from the ground up: key terms, a simple example, and a few practical tips for {audience}.',
+      ],
+    },
+    hype: {
+      label: 'Hype', tag: 'viral',
+      hooks: [
+        'Stop everything — {topic} is about to level up your content.',
+        'This {topic} trick is so simple it feels illegal to share.',
+        'Get ready: we’re taking {topic} to the next level.',
+      ],
+      summaries: [
+        'In this video, I’m sharing the fastest way to get results with {topic} — the exact approach I use and the shortcuts that actually deliver.',
+        'Buckle up — we’re covering {topic} with high-energy tips, quick wins, and a blueprint you can run today.',
+      ],
+    },
+  };
+  const DESC_BULLETS = [
+    'The simple mindset shift that makes {topic} easier',
+    'A step-by-step approach you can follow from start to finish',
+    'The most common {topic} mistakes — and how to avoid them',
+    'Tools and shortcuts that save you time',
+    'How to stay consistent when progress feels slow',
+    'A quick win you can try in the next 10 minutes',
+    'What to focus on first if you’re a total beginner',
+    'Real examples that make {topic} easy to understand',
+    'How to measure progress and know it’s working',
+    'Tips for getting better results with less effort',
+  ];
+  const DESC_KEYWORD_BULLETS = [
+    '{Keyword}: the essentials explained simply',
+    '{Keyword} — a practical tip you can use right away',
+    'How {keyword} fits into the bigger picture',
+    'A quick win with {keyword}',
+  ];
+  const DESC_CHAPTERS = [
+    '0:00 Intro — why {topic} matters',
+    '0:38 The basics, explained simply',
+    '1:22 Step 1 — start with the essentials',
+    '2:10 Step 2 — avoid these common mistakes',
+    '3:05 Step 3 — a quick win you can try today',
+    '4:20 A simple {topic} checklist',
+    '5:05 Final thoughts + next steps',
+  ];
+
+  /* ------------------------------------------------------------------ Script data */
+  const SCRIPT_FORMATS = {
+    short30: { label: 'Short / Reel · 30s', short: '30s Short' },
+    reel15: { label: 'Reel / TikTok · 15s', short: '15s Reel' },
+    youtube: { label: 'YouTube long-form', short: 'YouTube script' },
+    story: { label: 'Storytime', short: 'Storytime' },
+    tutorial: { label: 'Tutorial / How-to', short: 'Tutorial' },
+    promo: { label: 'Product / Promo', short: 'Promo' },
+  };
+  const SCRIPT_TONES = {
+    energetic: {
+      label: 'Energetic', edge: 'edge:en-US-AvaNeural', kokoro: 'af_heart',
+      hooks: [
+        'Stop scrolling — if you want better results with {topic}, this is the sign you’ve been waiting for.',
+        'You’re about to learn {topic} the fast way — no fluff, no filler, just results.',
+        'If you’ve been struggling with {topic}, don’t skip this — it’s about to click.',
+      ],
+      shortHooks: [
+        'Want better results with {topic}? Here’s the fastest way.',
+        'Stop scrolling — here’s the truth about {topic}.',
+        'Here’s the {topic} tip nobody tells you.',
+      ],
+      shortCtas: ['Follow for more — and save this.', 'Save this before you forget.', 'Follow for more quick tips.'],
+      ctas: ['If this helped, follow for more and share it with someone who needs it.', 'Follow for more practical tips — and save this so you can come back to it.'],
+    },
+    calm: {
+      label: 'Calm', edge: 'edge:en-GB-HollieNeural', kokoro: 'bf_emma',
+      hooks: [
+        'Take a breath. If you’ve been thinking about {topic}, this might be the clearest place to start.',
+        'Let’s talk about {topic} — slowly, simply, and without the noise.',
+        'There’s a quieter, easier approach to {topic}. Let me walk you through it.',
+      ],
+      shortHooks: [
+        'Here’s the simplest way to think about {topic}.',
+        'Let’s talk about {topic} — without the noise.',
+        'A calmer, easier approach to {topic} starts here.',
+      ],
+      shortCtas: ['Save this for later.', 'Share it with someone who needs it.', 'Follow for more calm, simple tips.'],
+      ctas: ['If this resonated, save it for later and share it with someone who could use it.', 'Take one small step today — and come back whenever you need a reminder.'],
+    },
+    funny: {
+      label: 'Funny', edge: 'edge:en-US-EricNeural', kokoro: 'am_puck',
+      hooks: [
+        'I tried {topic} so you don’t have to make the same glorious mistakes I did.',
+        'Nobody asked me to talk about {topic}, but here we are — and honestly, it’s worth it.',
+        'If {topic} were easy, I wouldn’t have made this many mistakes learning it.',
+      ],
+      shortHooks: [
+        'I tried {topic} so you don’t have to.',
+        'POV: you think you understand {topic}.',
+        'Me trying {topic} for the first time… send help.',
+      ],
+      shortCtas: ['Follow — I make the mistakes so you don’t have to.', 'Save this for future you.', 'Send this to a friend who needs it.'],
+      ctas: ['Follow for more questionable decisions and surprisingly useful tips.', 'Save this so future you can thank present you.'],
+    },
+    inspiring: {
+      label: 'Inspiring', edge: 'edge:en-US-GuyNeural', kokoro: 'am_fenrir',
+      hooks: [
+        'One small step in {topic} today can change everything tomorrow.',
+        'You don’t need to be perfect at {topic} — you just need to start.',
+        'If you’ve been waiting for a sign to take {topic} seriously, this is it.',
+      ],
+      shortHooks: [
+        'You don’t need to be perfect at {topic} — just start.',
+        'One small step in {topic} today changes tomorrow.',
+        'This is your sign to take {topic} seriously.',
+      ],
+      shortCtas: ['Save this as a reminder — and start today.', 'Share this with someone who needs a nudge.', 'Follow for more daily reminders.'],
+      ctas: ['If this sparked something, save it and share it with someone who needs a nudge.', 'Follow for more reminders that progress starts small.'],
+    },
+    educational: {
+      label: 'Educational', edge: 'edge:en-US-AndrewNeural', kokoro: 'am_michael',
+      hooks: [
+        'Here’s how {topic} actually works — explained simply, with zero jargon.',
+        'By the end of this, you’ll understand {topic} well enough to try it yourself.',
+        'Let’s break down {topic} into a few simple, practical steps.',
+      ],
+      shortHooks: [
+        'Here’s how {topic} actually works.',
+        '{Topic} explained in fifteen seconds.',
+        'Three quick things to know about {topic}.',
+      ],
+      shortCtas: ['Follow for more simple explanations.', 'Save this for later.', 'Share this with someone who’s learning too.'],
+      ctas: ['If you learned something new, save this for later and follow for more simple breakdowns.', 'Follow for more plain-English explanations like this.'],
+    },
+    dramatic: {
+      label: 'Dramatic', edge: 'edge:en-US-ChristopherNeural', kokoro: 'am_onyx',
+      hooks: [
+        'Everything you thought you knew about {topic} is about to change.',
+        'They told me {topic} was impossible. Then I tried it.',
+        'What I’m about to show you about {topic} changes everything.',
+      ],
+      shortHooks: [
+        'Nobody tells you this about {topic}.',
+        'Everything you know about {topic} is about to change.',
+        'They said {topic} was impossible. Then I tried it.',
+      ],
+      shortCtas: ['Follow — you’ll want to see what’s next.', 'Save this before it’s gone.', 'Share this with someone who needs to hear it.'],
+      ctas: ['Follow if you want to see what happens next — and save this before it’s gone.', 'Share this with someone who needs to hear it.'],
+    },
+  };
+  const SCRIPT_POINTS = [
+    'Start with the basics and keep your first step ridiculously small.',
+    'Focus on one thing at a time instead of trying to do everything at once.',
+    'Learn from the mistakes most beginners make before you repeat them.',
+    'Stay consistent, even if it’s only for ten minutes a day.',
+    'Track what’s working and adjust as you go.',
+    'Use simple tools you already have instead of chasing the perfect setup.',
+    'Ask for feedback early — it speeds up progress faster than anything else.',
+    'Celebrate small wins so you actually enjoy the process.',
+    'Plan your next step before you stop, so starting again feels easy.',
+    'Compare yourself to yesterday, not to everyone else online.',
+  ];
+  const SCRIPT_ELABORATIONS = [
+    'That one shift makes everything else easier.',
+    'It sounds small, but it changes your results.',
+    'Do this before you try anything fancy.',
+    'Most people skip this — don’t.',
+    'Keep it simple and repeat it daily.',
+    'You’ll notice the difference faster than you think.',
+    'It saves time and a lot of frustration.',
+    'That’s where the real progress starts.',
+  ];
+
+  /* ------------------------------------------------------------------ Tool state */
+  function loadToolState() {
+    const s = {
+      pane: 'voice',
+      titles: { topic: '', audience: '', platform: 'youtube', tone: 'viral', count: 10, results: [] },
+      descriptions: { topic: '', brand: '', keywords: '', cta: '', platform: 'youtube', tone: 'value', chapters: true, hashtags: true, tags: true, result: null },
+      scripts: { topic: '', hook: '', audience: '', points: '', cta: '', format: 'short30', tone: 'energetic', result: null },
+    };
+    const raw = readJSON(TOOL_DRAFT_KEY, null);
+    if (!raw || typeof raw !== 'object') return s;
+    if (raw.titles && typeof raw.titles === 'object') {
+      const t = raw.titles;
+      s.titles.topic = typeof t.topic === 'string' ? t.topic.slice(0, 120) : '';
+      s.titles.audience = typeof t.audience === 'string' ? t.audience.slice(0, 60) : '';
+      if (TITLE_PLATFORMS[t.platform]) s.titles.platform = t.platform;
+      if (TITLE_TONES[t.tone]) s.titles.tone = t.tone;
+      s.titles.count = [10, 15, 20].indexOf(Number(t.count)) >= 0 ? Number(t.count) : 10;
+      if (Array.isArray(t.results)) {
+        s.titles.results = t.results.filter((r) => r && typeof r.text === 'string' && r.text.trim()).slice(0, 30).map((r) => ({
+          text: String(r.text).slice(0, 300),
+          style: typeof r.style === 'string' ? r.style.slice(0, 30) : 'Title',
+          over: !!r.over,
+        }));
+      }
+    }
+    if (raw.descriptions && typeof raw.descriptions === 'object') {
+      const d = raw.descriptions;
+      ['topic', 'brand', 'keywords', 'cta'].forEach((k) => { if (typeof d[k] === 'string') s.descriptions[k] = d[k].slice(0, 200); });
+      if (DESC_PLATFORMS[d.platform]) s.descriptions.platform = d.platform;
+      if (DESC_TONES[d.tone]) s.descriptions.tone = d.tone;
+      s.descriptions.chapters = d.chapters !== false;
+      s.descriptions.hashtags = d.hashtags !== false;
+      s.descriptions.tags = d.tags !== false;
+      const r = d.result;
+      if (r && typeof r.description === 'string' && r.description.trim() && DESC_PLATFORMS[r.platform] && DESC_TONES[r.tone]) {
+        s.descriptions.result = {
+          topic: typeof r.topic === 'string' ? r.topic.slice(0, 140) : '',
+          platform: r.platform, tone: r.tone,
+          description: String(r.description).slice(0, 8000),
+          hashtags: Array.isArray(r.hashtags) ? r.hashtags.filter((x) => typeof x === 'string').slice(0, 30) : [],
+          tags: Array.isArray(r.tags) ? r.tags.filter((x) => typeof x === 'string').slice(0, 30) : [],
+          fullText: typeof r.fullText === 'string' ? r.fullText.slice(0, 12000) : '',
+          words: Number(r.words) || 0,
+          chars: Number(r.chars) || 0,
+        };
+      }
+    }
+    if (raw.scripts && typeof raw.scripts === 'object') {
+      const sc = raw.scripts;
+      ['topic', 'hook', 'audience', 'points', 'cta'].forEach((k) => { if (typeof sc[k] === 'string') s.scripts[k] = sc[k].slice(0, 200); });
+      if (SCRIPT_FORMATS[sc.format]) s.scripts.format = sc.format;
+      if (SCRIPT_TONES[sc.tone]) s.scripts.tone = sc.tone;
+      const r = sc.result;
+      if (r && Array.isArray(r.beats) && r.beats.length && SCRIPT_FORMATS[r.format] && SCRIPT_TONES[r.tone]) {
+        const beats = r.beats.filter((b) => b && typeof b.text === 'string' && b.text.trim()).slice(0, 20).map((b) => ({
+          label: typeof b.label === 'string' ? b.label.slice(0, 40) : 'Beat',
+          text: String(b.text).slice(0, 2000),
+          cue: typeof b.cue === 'string' ? b.cue.slice(0, 200) : '',
+          start: Number(b.start) || 0,
+          seconds: Number(b.seconds) || 0,
+        }));
+        if (beats.length) {
+          s.scripts.result = {
+            topic: typeof r.topic === 'string' ? r.topic.slice(0, 140) : '',
+            format: r.format, tone: r.tone,
+            title: typeof r.title === 'string' ? r.title.slice(0, 200) : '',
+            beats,
+            spokenText: typeof r.spokenText === 'string' ? r.spokenText.slice(0, 10000) : beats.map((b) => b.text).join('\n\n'),
+            fullText: typeof r.fullText === 'string' ? r.fullText.slice(0, 14000) : '',
+            words: Number(r.words) || 0,
+            estSeconds: Number(r.estSeconds) || 0,
+          };
+        }
+      }
+    }
+    return s;
+  }
+  const toolState = loadToolState();
+
+  function saveToolsDraft() {
+    writeJSON(TOOL_DRAFT_KEY, {
+      titles: toolState.titles,
+      descriptions: toolState.descriptions,
+      scripts: toolState.scripts,
+    });
+  }
+
+  /* ------------------------------------------------------------------ Saved library */
+  function loadLibrary(tool) {
+    const arr = readJSON(SAVED_KEYS[tool], []);
+    return Array.isArray(arr) ? arr.filter((it) => it && typeof it.text === 'string' && it.text.trim()) : [];
+  }
+  function saveLibrary(tool, arr) { writeJSON(SAVED_KEYS[tool], arr.slice(0, SAVED_LIMITS[tool] || 20)); }
+  function addToLibrary(tool, item) {
+    const arr = loadLibrary(tool);
+    if (arr.some((it) => it.text === item.text)) { showToast('Already saved.', 1800); return false; }
+    arr.unshift({ id: uid(), text: item.text, meta: item.meta || '', at: Date.now() });
+    saveLibrary(tool, arr);
+    renderSaved(tool);
+    showToast('Saved to your ' + tool + ' library.', 2200);
+    return true;
+  }
+  function fmtSavedDate(ts) {
+    try { return new Date(ts).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+    catch (e) { return ''; }
+  }
+  function renderSaved(tool) {
+    const ui = SAVED_UI[tool]; if (!ui) return;
+    const list = document.getElementById(ui.list); const wrap = document.getElementById(ui.wrap);
+    if (!list || !wrap) return;
+    const arr = loadLibrary(tool);
+    wrap.hidden = !arr.length;
+    list.replaceChildren();
+    arr.forEach((it) => {
+      const row = document.createElement('div'); row.className = 'saved-item';
+      const txt = document.createElement('div'); txt.className = 'saved-item-text';
+      const b = document.createElement('b'); b.textContent = it.text;
+      const small = document.createElement('small');
+      small.textContent = (it.meta ? it.meta + ' · ' : '') + fmtSavedDate(it.at);
+      txt.append(b, small);
+      const acts = document.createElement('div'); acts.className = 'saved-item-actions';
+      const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'mini-btn'; copy.dataset.savedAct = 'copy'; copy.dataset.id = it.id; copy.textContent = 'Copy';
+      const del = document.createElement('button'); del.type = 'button'; del.className = 'mini-btn'; del.dataset.savedAct = 'remove'; del.dataset.id = it.id; del.setAttribute('aria-label', 'Remove saved item'); del.textContent = 'Remove';
+      acts.append(copy, del);
+      row.append(txt, acts);
+      list.append(row);
+    });
+  }
+
+  /* ------------------------------------------------------------------ Shared rendering */
+  function makeEmptyState(title, line, small) {
+    const box = document.createElement('div'); box.className = 'results-empty';
+    const b = document.createElement('b'); b.textContent = title;
+    const p = document.createElement('span'); p.textContent = line;
+    const s = document.createElement('small'); s.textContent = small || '';
+    box.append(b, p, s);
+    return box;
+  }
+  function setPillGroup(groupId, value) {
+    const group = document.getElementById(groupId); if (!group) return;
+    $$('.choice-pill', group).forEach((btn) => {
+      const on = btn.dataset.value === value;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  /* ------------------------------------------------------------------ Title generation + render */
+  function fillTitleTemplate(tpl, ctx) {
+    return tpl
+      .replace(/\{Topic\}/g, ctx.Topic)
+      .replace(/\{topic\}/g, ctx.topic)
+      .replace(/\{audience\}/g, ctx.audience)
+      .replace(/\{n\}/g, String(randPick([3, 5, 7, 10])))
+      .replace(/\{year\}/g, String(new Date().getFullYear()));
+  }
+  function makeTitles(input) {
+    const platform = TITLE_PLATFORMS[input.platform] ? input.platform : 'youtube';
+    const tone = TITLE_TONES[input.tone] ? input.tone : 'viral';
+    const count = clamp(parseInt(input.count, 10) || 10, 5, 30);
+    const limit = TITLE_PLATFORMS[platform].limit;
+    const topicRaw = cleanPhrase(input.topic, 110);
+    if (!topicRaw) return [];
+    const ctx = {
+      topic: lowerFirst(topicRaw),
+      Topic: capFirst(topicRaw),
+      audience: input.audience ? lowerFirst(cleanPhrase(input.audience, 40)) : randPick(['beginners', 'creators', 'students', 'busy people', 'first-timers']),
+    };
+    const own = { label: TITLE_TONES[tone].label, list: TITLE_TEMPLATES[tone] };
+    const uni = { label: 'Universal', list: TITLE_UNIVERSAL };
+    const out = [];
+    const seen = new Set();
+    const maxAttempts = count * 60;
+    for (let i = 0; i < maxAttempts && out.length < count; i++) {
+      const pool = Math.random() < 0.8 ? own : uni;
+      const text = fillTitleTemplate(randPick(pool.list), ctx).replace(/\s+/g, ' ').trim();
+      const key = text.toLowerCase();
+      if (!text || seen.has(key)) continue;
+      const over = text.length > limit;
+      if (over && i < maxAttempts * 0.6) continue;
+      seen.add(key);
+      out.push({ text, style: pool.label, over });
+    }
+    return out;
+  }
+  function renderTitleResults() {
+    const list = document.getElementById('title-results');
+    const copyAll = document.getElementById('btn-title-copy-all');
+    const meta = document.getElementById('title-results-meta');
+    const data = toolState.titles;
+    const results = Array.isArray(data.results) ? data.results : [];
+    const plat = TITLE_PLATFORMS[data.platform] || TITLE_PLATFORMS.youtube;
+    const tone = TITLE_TONES[data.tone] || TITLE_TONES.viral;
+    if (copyAll) copyAll.disabled = !results.length;
+    if (meta) meta.textContent = results.length
+      ? results.length + ' titles · ' + plat.label + ' · ' + tone.label + ' style · aim for ' + plat.limit + ' characters or fewer'
+      : 'Pick a style, add a topic, and press Generate titles.';
+    if (!list) return;
+    list.replaceChildren();
+    if (!results.length) {
+      list.append(makeEmptyState('No titles yet', 'Type a topic or tap an example above, then press Generate titles.', 'Every title is generated in your browser — unlimited and free.'));
+      return;
+    }
+    results.forEach((item, idx) => {
+      const card = document.createElement('article'); card.className = 'title-card';
+      const top = document.createElement('div'); top.className = 'title-card-top';
+      const num = document.createElement('span'); num.className = 'title-index'; num.textContent = String(idx + 1).padStart(2, '0');
+      const style = document.createElement('span'); style.className = 'title-style'; style.textContent = item.style || tone.label;
+      const count = document.createElement('span'); count.className = 'title-count' + (item.over ? ' over' : '');
+      count.textContent = item.text.length + '/' + plat.limit;
+      count.title = item.over ? 'Over the recommended platform limit' : 'Character count';
+      top.append(num, style, count);
+      const text = document.createElement('p'); text.className = 'title-text'; text.textContent = item.text;
+      const actions = document.createElement('div'); actions.className = 'title-actions';
+      const mk = (label, act, hint) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'mini-btn';
+        b.dataset.titleAct = act; b.dataset.idx = String(idx); b.textContent = label; if (hint) b.title = hint;
+        return b;
+      };
+      actions.append(
+        mk('Copy', 'copy', 'Copy this title'),
+        mk('Save', 'save', 'Save to your titles library'),
+        mk('Use in script', 'script', 'Send this title to the Script Writer as the opening hook')
+      );
+      card.append(top, text, actions);
+      list.append(card);
+    });
+  }
+
+  /* ------------------------------------------------------------------ Description generation + render */
+  function makeDescription(input) {
+    const platform = DESC_PLATFORMS[input.platform] ? input.platform : 'youtube';
+    const plat = DESC_PLATFORMS[platform];
+    const tone = DESC_TONES[input.tone] ? input.tone : 'value';
+    const toneCfg = DESC_TONES[tone];
+    const topicRaw = cleanPhrase(input.topic, 120);
+    if (!topicRaw) return null;
+    const includes = input.includes || {};
+    const ctx = { topic: lowerFirst(topicRaw), Topic: capFirst(topicRaw) };
+    const audience = input.audience ? lowerFirst(cleanPhrase(input.audience, 40)) : randPick(['beginners', 'creators', 'students', 'busy people']);
+    const fill = (s) => String(s)
+      .replace(/\{Topic\}/g, ctx.Topic)
+      .replace(/\{topic\}/g, ctx.topic)
+      .replace(/\{audience\}/g, audience);
+    const keywords = parseList(input.keywords, 6);
+    const brand = cleanPhrase(input.brand, 60);
+    const customCta = cleanPhrase(input.cta, 200);
+    const hook = fill(randPick(toneCfg.hooks));
+    const summary = fill(randPick(toneCfg.summaries));
+
+    // Bullets: weave in up to two keywords, then fill with shared value bullets.
+    const bullets = [];
+    keywords.slice(0, 2).forEach((kw) => {
+      if (bullets.length >= 4) return;
+      const pretty = hasNonAscii(kw) ? kw : capFirst(lowerFirst(kw));
+      const tpl = randPick(DESC_KEYWORD_BULLETS);
+      bullets.push(tpl.replace(/\{Keyword\}/g, pretty).replace(/\{keyword\}/g, lowerFirst(kw)));
+    });
+    pickDistinct(DESC_BULLETS, Math.max(0, 4 - bullets.length)).forEach((b) => {
+      const line = fill(b);
+      if (!bullets.some((x) => x.toLowerCase() === line.toLowerCase())) bullets.push(line);
+    });
+    const bulletsOut = bullets.slice(0, 4);
+
+    const lines = [];
+    lines.push(hook, '', summary, '');
+    if (bulletsOut.length) {
+      lines.push(platform === 'youtube' ? 'In this video:' : 'What you’ll get:');
+      bulletsOut.forEach((b) => lines.push('• ' + b));
+      lines.push('');
+    }
+    if (includes.chapters && plat.chapters) {
+      lines.push('Timestamps:');
+      DESC_CHAPTERS.forEach((c) => lines.push(fill(c)));
+      lines.push('');
+    }
+    const ctaLines = [];
+    if (customCta) {
+      ctaLines.push(ensurePeriod(customCta));
+    } else {
+      ctaLines.push(fill(randPick(plat.ctas)));
+      if (platform === 'youtube') ctaLines.push('Drop a comment with your biggest takeaway — I read every one.');
+    }
+    if (brand) ctaLines.push(plat.follow.replace(/\{brand\}/g, brand));
+    ctaLines.push(plat.closer);
+    ctaLines.forEach((l) => lines.push(l));
+    const description = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+
+    // Hashtags: topic phrase + words + keywords + platform/tone tags.
+    let hashtags = [];
+    if (includes.hashtags !== false) {
+      const list = [];
+      const tw = topicWords(topicRaw);
+      if (tw.meaningful.length >= 2) list.push(hashtagOf(tw.meaningful.slice(0, 2).join(' ')));
+      tw.meaningful.slice(0, 2).forEach((w) => list.push(hashtagOf(w)));
+      keywords.forEach((k) => list.push(hashtagOf(k)));
+      const base = { youtube: ['youtube', 'youtuber', 'video'], shorts: ['shorts', 'youtubeshorts', 'youtube'], reels: ['reels', 'reelsinstagram', 'instagram'], instagram: ['instagram', 'instadaily'] }[platform] || [];
+      base.forEach((t) => list.push('#' + t));
+      list.push('#' + toneCfg.tag);
+      hashtags = uniqStrings(list.filter((x) => x && x.length > 1)).slice(0, plat.hashtagLimit);
+    }
+
+    // YouTube tags (comma separated, <= 15).
+    let tags = [];
+    if (includes.tags !== false && platform === 'youtube') {
+      const raw = [topicRaw.toLowerCase(), ctx.topic + ' tips', ctx.topic + ' tutorial', ctx.topic + ' for ' + audience, ctx.topic + ' ' + new Date().getFullYear(), ctx.topic + ' guide'];
+      keywords.forEach((k) => raw.push(k.toLowerCase()));
+      raw.push('youtube', 'tutorial', 'how to');
+      tags = uniqStrings(raw.map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean)).slice(0, 15);
+    }
+
+    const parts = [description];
+    if (hashtags.length) parts.push(hashtags.join(' '));
+    if (tags.length) parts.push('Tags: ' + tags.join(', '));
+    const fullText = parts.join('\n\n');
+    return {
+      topic: topicRaw, platform, tone, description, hashtags, tags, fullText,
+      words: countWords(description), chars: description.length,
+    };
+  }
+  function hasNonAscii(s) { return /[^\x00-\x7F]/.test(String(s || '')); }
+  function buildDescBlock(key, heading, text, metaText) {
+    const block = document.createElement('div'); block.className = 'result-block'; block.dataset.block = key;
+    const head = document.createElement('div'); head.className = 'block-head';
+    const h = document.createElement('h3'); h.textContent = heading;
+    const m = document.createElement('span'); m.className = 'block-meta'; m.textContent = metaText || '';
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'mini-btn';
+    btn.dataset.descAct = 'copy-block'; btn.dataset.block = key; btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy ' + heading.toLowerCase());
+    head.append(h, m, btn);
+    const body = document.createElement('div'); body.className = 'block-text'; body.textContent = text;
+    block.append(head, body);
+    return block;
+  }
+  function renderDescriptionResults() {
+    const list = document.getElementById('desc-results');
+    const meta = document.getElementById('desc-results-meta');
+    const res = toolState.descriptions.result;
+    const has = !!(res && typeof res.description === 'string' && res.description.trim());
+    ['btn-desc-copy-all', 'btn-desc-save', 'btn-desc-to-script'].forEach((id) => setDisabled(id, !has));
+    if (meta) meta.textContent = has
+      ? (DESC_PLATFORMS[res.platform].label + ' · ' + DESC_TONES[res.tone].label + ' · ' + res.words + ' words · ' + res.description.length.toLocaleString('en-US') + ' characters')
+      : 'Add a title or topic and press Generate description.';
+    if (!list) return;
+    list.replaceChildren();
+    if (!has) {
+      list.append(makeEmptyState('Your description will appear here', 'Add a title or topic above, then press Generate description.', 'Tap one of the examples to see a full description, hashtags and tags.'));
+      return;
+    }
+    list.append(buildDescBlock('description', 'Description', res.description, res.description.length.toLocaleString('en-US') + ' chars'));
+    if (res.hashtags && res.hashtags.length) list.append(buildDescBlock('hashtags', 'Hashtags', res.hashtags.join(' '), res.hashtags.length + ' tags'));
+    if (res.tags && res.tags.length) list.append(buildDescBlock('tags', 'YouTube tags', res.tags.join(', '), res.tags.length + ' tags'));
+  }
+
+  /* ------------------------------------------------------------------ Script generation + render */
+  function buildScriptPoints(raw, n) {
+    const user = parseList(raw, n).map((p) => ensurePeriod(capFirst(p)));
+    const out = user.slice(0, n);
+    const pool = shuffleCopy(SCRIPT_POINTS);
+    for (let i = 0; out.length < n && i < pool.length; i++) {
+      if (!out.some((x) => x.toLowerCase() === pool[i].toLowerCase())) out.push(pool[i]);
+    }
+    return out.slice(0, n);
+  }
+  function scriptCue(kind, idx, ctx) {
+    const shortTopic = ctx.Topic.length > 34 ? ctx.Topic.slice(0, 31).trim() + '…' : ctx.Topic;
+    switch (kind) {
+      case 'hook': return '[On screen: bold text — “' + shortTopic + '”]';
+      case 'point': return '[Visual: B-roll or screen clip + text overlay “Tip ' + (idx || 1) + '”]';
+      case 'cta': return '[On screen: follow / subscribe prompt]';
+      case 'intro': return '[Visual: you talking to camera + quick preview clips]';
+      case 'example': return '[Visual: quick example or screen recording]';
+      case 'mistake': return '[Visual: do vs avoid split screen]';
+      case 'recap': return '[Visual: recap list on screen]';
+      case 'setup': return '[Visual: you talking to camera, slow push-in]';
+      case 'conflict': return '[Visual: quick B-roll cuts of the struggle]';
+      case 'turning': return '[Visual: brighter cut, music lifts]';
+      case 'lesson': return '[On screen: the key lesson in one line]';
+      case 'step': return '[Visual: screen recording for step ' + (idx || 1) + ']';
+      case 'problem': return '[Visual: before / after comparison]';
+      case 'solution': return '[Visual: clean shots of the approach in action]';
+      case 'benefit': return '[Visual: benefit shot + text overlay “' + (idx || 1) + '”]';
+      default: return '[Visual: supporting B-roll]';
+    }
+  }
+  function makeScript(input) {
+    const fmtKey = SCRIPT_FORMATS[input.format] ? input.format : 'short30';
+    const toneKey = SCRIPT_TONES[input.tone] ? input.tone : 'energetic';
+    const tone = SCRIPT_TONES[toneKey];
+    const topicRaw = cleanPhrase(input.topic, 110);
+    if (!topicRaw) return null;
+    const ctx = {
+      topic: lowerFirst(topicRaw), Topic: capFirst(topicRaw),
+      audience: input.audience ? lowerFirst(cleanPhrase(input.audience, 40)) : randPick(['beginners', 'creators', 'students', 'busy people']),
+    };
+    const fill = (s) => String(s).replace(/\{Topic\}/g, ctx.Topic).replace(/\{topic\}/g, ctx.topic).replace(/\{audience\}/g, ctx.audience);
+    const hookInput = cleanPhrase(input.hook, 200);
+    const points = buildScriptPoints(input.points, 3);
+    const elabs = pickDistinct(SCRIPT_ELABORATIONS, 3);
+    const customCta = cleanPhrase(input.cta, 200);
+    const beats = [];
+    const add = (label, text, kind, idx) => beats.push({ label, text: String(text).replace(/\s+/g, ' ').trim(), cue: scriptCue(kind, idx, ctx) });
+
+    let title = '';
+    if (fmtKey === 'reel15') {
+      const hookText = hookInput ? ensurePeriod(hookInput) : fill(randPick(tone.shortHooks));
+      add('Hook', hookText, 'hook');
+      add('Key point', 'Here’s the key: ' + lowerFirst(points[0]), 'point', 1);
+      add('Call to action', customCta ? ensurePeriod(customCta) : fill(randPick(tone.shortCtas)), 'cta');
+      title = hookInput || (capFirst(topicRaw) + ' — quick tip');
+    } else if (fmtKey === 'short30') {
+      const hookText = hookInput ? (ensurePeriod(hookInput) + ' ' + randPick(['Let’s get into it.', 'Here’s how to make it work.', 'Stay with me — this is worth it.'])) : fill(randPick(tone.hooks));
+      add('Hook', hookText, 'hook');
+      add('Point 1', 'First, ' + lowerFirst(points[0]) + ' ' + elabs[0], 'point', 1);
+      add('Point 2', 'Second, ' + lowerFirst(points[1]) + ' ' + elabs[1], 'point', 2);
+      add('Point 3', 'And third, ' + lowerFirst(points[2]) + ' ' + elabs[2], 'point', 3);
+      add('Call to action', customCta ? ensurePeriod(customCta) : fill(randPick(tone.shortCtas)), 'cta');
+      title = hookInput || (capFirst(topicRaw) + ' — 3 quick tips');
+    } else if (fmtKey === 'youtube') {
+      const hookText = hookInput ? (ensurePeriod(hookInput) + ' Stay to the end — the last point is the one most people miss.') : (fill(randPick(tone.hooks)) + ' Stay to the end — the last point is the one most people miss.');
+      add('Hook', hookText, 'hook');
+      add('Intro', 'In this video, we’re breaking down ' + ctx.topic + ' for ' + ctx.audience + '. No jargon, no filler — just the steps that actually work, in the order I’d do them myself.', 'intro');
+      ['First up', 'Next', 'And the third one'].forEach((opener, i) => {
+        add('Point ' + (i + 1), opener + ': ' + lowerFirst(points[i]) + ' ' + elabs[i], 'point', i + 1);
+      });
+      add('Example', 'Here’s a quick example. Imagine you’re starting from zero with ' + ctx.topic + '. You don’t need a perfect setup or all the answers — you just need one small step, done today, and then another one tomorrow. That’s how momentum starts.', 'example');
+      add('Common mistake', 'Now, the mistake I see most ' + ctx.audience + ' make with ' + ctx.topic + ' is trying to do everything at once. Instead, pick one small action, repeat it until it feels automatic, and only then add the next thing.', 'mistake');
+      add('Recap + CTA', 'Quick recap: start small, stay consistent, and adjust as you go. ' + (customCta ? ensurePeriod(customCta) : fill(randPick(tone.ctas))), 'cta');
+      title = hookInput || (capFirst(topicRaw) + ' — the complete breakdown');
+    } else if (fmtKey === 'story') {
+      add('Hook', (hookInput ? ensurePeriod(hookInput) + ' ' : '') + fill(randPick(tone.hooks)), 'hook');
+      add('The setup', 'A little while ago, ' + ctx.topic + ' felt like one big question mark. I knew I wanted to get better at it, but I had no real plan — just a lot of false starts and half-finished attempts.', 'setup');
+      add('The struggle', 'Then came the part where everything went sideways. I tried to do everything at once, got overwhelmed, and almost convinced myself that ' + ctx.topic + ' just wasn’t for me.', 'conflict');
+      add('The turning point', 'That’s when things shifted. Instead of chasing one giant leap, I focused on one small step at a time. ' + points[0] + ' ' + points[1], 'turning');
+      add('The lesson', 'Looking back, the lesson is simple: ' + ctx.topic + ' rewards consistency more than perfection. ' + elabs[0] + ' If I can make progress with it, so can you.', 'lesson');
+      add('Call to action', customCta ? ensurePeriod(customCta) : fill(randPick(tone.ctas)), 'cta');
+      title = hookInput || ('How ' + ctx.topic + ' changed everything for me');
+    } else if (fmtKey === 'tutorial') {
+      add('Hook', (hookInput ? ensurePeriod(hookInput) + ' ' : '') + fill(randPick(tone.hooks)), 'hook');
+      add('What you’ll need', 'Before we jump in, here’s the good news: you don’t need a fancy setup to get started with ' + ctx.topic + '. All you need is a little time, a clear goal, and the willingness to try each step as we go.', 'intro');
+      add('Step 1', 'Step one: ' + lowerFirst(points[0]) + ' ' + elabs[0], 'step', 1);
+      add('Step 2', 'Step two: ' + lowerFirst(points[1]) + ' ' + elabs[1], 'step', 2);
+      add('Step 3', 'Step three: ' + lowerFirst(points[2]) + ' ' + elabs[2], 'step', 3);
+      add('Mistake to avoid', 'And here’s the mistake to avoid with ' + ctx.topic + ': trying to rush the process. Slow down, check your work, and give yourself room to improve.', 'mistake');
+      add('Recap + CTA', 'Quick recap: one step at a time, keep it simple, and stay consistent. ' + (customCta ? ensurePeriod(customCta) : fill(randPick(tone.ctas))), 'recap');
+      title = hookInput || (capFirst(topicRaw) + ' — step-by-step tutorial');
+    } else {
+      add('Hook', (hookInput ? ensurePeriod(hookInput) + ' ' : '') + fill(randPick(tone.hooks)), 'hook');
+      add('The problem', 'Let’s be honest: trying to figure out ' + ctx.topic + ' the old way takes too long and gets frustrating fast. Most people waste hours on things that barely matter, then wonder why the results don’t show up.', 'problem');
+      add('The solution', 'That’s exactly why this approach is different. It takes the guesswork out of ' + ctx.topic + ' and gives you a simple, repeatable system you can start using right away.', 'solution');
+      add('Benefit 1', points[0] + ' ' + elabs[0], 'benefit', 1);
+      add('Benefit 2', points[1] + ' ' + elabs[1], 'benefit', 2);
+      add('Benefit 3', points[2] + ' ' + elabs[2], 'benefit', 3);
+      add('Call to action', customCta ? ensurePeriod(customCta) : fill(randPick(tone.ctas)), 'cta');
+      title = hookInput || (capFirst(topicRaw) + ' — a better way to get started');
+    }
+
+    let acc = 0;
+    const timed = beats.map((b) => {
+      const words = countWords(b.text);
+      const start = Math.round(acc);
+      acc += words / 2.5;
+      return Object.assign({}, b, { start, seconds: Math.max(1, Math.round(words / 2.5)) });
+    });
+    const words = timed.reduce((n, b) => n + countWords(b.text), 0);
+    const estSeconds = Math.max(5, Math.round(words / 2.5));
+    const fullText = [title].concat(timed.map((b) => '[' + fmtTime(b.start) + '] ' + b.label.toUpperCase() + '\n' + b.text + (b.cue ? '\n' + b.cue : ''))).join('\n\n');
+    return {
+      topic: topicRaw, format: fmtKey, tone: toneKey, title,
+      beats: timed,
+      spokenText: timed.map((b) => b.text).join('\n\n'),
+      fullText, words, estSeconds,
+    };
+  }
+  function renderScriptResults() {
+    const list = document.getElementById('script-results');
+    const meta = document.getElementById('script-results-meta');
+    const res = toolState.scripts.result;
+    const has = !!(res && Array.isArray(res.beats) && res.beats.length);
+    ['btn-script-copy', 'btn-script-save', 'btn-script-to-voice', 'btn-script-to-project'].forEach((id) => setDisabled(id, !has));
+    if (meta) meta.textContent = has
+      ? (SCRIPT_FORMATS[res.format].label + ' · ' + SCRIPT_TONES[res.tone].label + ' tone · ' + res.words + ' words · ~' + fmtTime(res.estSeconds) + ' read')
+      : 'Add a topic, choose a format and press Generate script.';
+    if (!list) return;
+    list.replaceChildren();
+    if (!has) {
+      list.append(makeEmptyState('Your script will appear here', 'Add a topic, choose a format and press Generate script.', 'Or tap an example above — every script includes a hook, visual cues and a CTA.'));
+      return;
+    }
+    const doc = document.createElement('div'); doc.className = 'script-doc';
+    const titleRow = document.createElement('div'); titleRow.className = 'script-title-row';
+    const h3 = document.createElement('h3'); h3.className = 'script-title'; h3.textContent = res.title || 'Script';
+    titleRow.append(h3);
+    [SCRIPT_FORMATS[res.format].label, SCRIPT_TONES[res.tone].label].forEach((t) => {
+      const tag = document.createElement('span'); tag.className = 'script-tag'; tag.textContent = t; titleRow.append(tag);
+    });
+    doc.append(titleRow);
+    res.beats.forEach((b, i) => {
+      const beat = document.createElement('section'); beat.className = 'script-beat';
+      const head = document.createElement('div'); head.className = 'beat-head';
+      const time = document.createElement('span'); time.className = 'beat-time'; time.textContent = fmtTime(b.start || 0);
+      const label = document.createElement('span'); label.className = 'beat-label'; label.textContent = b.label || 'Beat';
+      const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'mini-btn';
+      copy.dataset.scriptAct = 'copy-beat'; copy.dataset.idx = String(i); copy.textContent = 'Copy';
+      copy.setAttribute('aria-label', 'Copy ' + (b.label || 'beat'));
+      head.append(time, label, copy);
+      const text = document.createElement('p'); text.className = 'beat-text'; text.textContent = b.text;
+      beat.append(head, text);
+      if (b.cue) { const cue = document.createElement('p'); cue.className = 'beat-cue'; cue.textContent = b.cue; beat.append(cue); }
+      doc.append(beat);
+    });
+    const foot = document.createElement('p'); foot.className = 'script-footnote';
+    foot.textContent = 'Estimated read time: ~' + fmtTime(res.estSeconds) + ' at a natural pace (' + res.words + ' spoken words). ' +
+      'Built for ' + SCRIPT_FORMATS[res.format].label + ' · ' + SCRIPT_TONES[res.tone].label + ' tone. Visual cues are optional staging notes — they are left out when you send the script to Voiceover Studio.';
+    doc.append(foot);
+    list.append(doc);
+  }
+
+  /* ------------------------------------------------------------------ Generator actions */
+  function generateTitles(opts) {
+    opts = opts || {};
+    const topicEl = document.getElementById('title-topic');
+    const audienceEl = document.getElementById('title-audience');
+    const countEl = document.getElementById('title-count');
+    if (topicEl) toolState.titles.topic = topicEl.value;
+    if (audienceEl) toolState.titles.audience = audienceEl.value;
+    if (countEl) toolState.titles.count = Number(countEl.value) || 10;
+    if (!cleanPhrase(toolState.titles.topic)) {
+      if (!opts.quiet) { flagFieldError(topicEl); showToast('Add a topic first — e.g. “Instagram growth” or “cold coffee recipe”.', 3200); }
+      return false;
+    }
+    if (!opts.quiet && topicEl) topicEl.classList.remove('is-error');
+    toolState.titles.results = makeTitles(toolState.titles);
+    saveToolsDraft();
+    renderTitleResults();
+    return true;
+  }
+  function readDescForm() {
+    const d = toolState.descriptions;
+    const val = (id) => { const n = document.getElementById(id); return n ? n.value : ''; };
+    d.topic = val('desc-topic'); d.brand = val('desc-brand'); d.keywords = val('desc-keywords'); d.cta = val('desc-cta');
+    const chk = (id, fallback) => { const n = document.getElementById(id); return n ? n.checked : fallback; };
+    d.chapters = chk('desc-chapters', true); d.hashtags = chk('desc-hashtags', true); d.tags = chk('desc-tags', true);
+  }
+  function generateDescriptions(opts) {
+    opts = opts || {};
+    readDescForm();
+    const topicEl = document.getElementById('desc-topic');
+    if (!cleanPhrase(toolState.descriptions.topic)) {
+      if (!opts.quiet) { flagFieldError(topicEl); showToast('Add a title or topic first — e.g. “5 morning habits that changed my life”.', 3200); }
+      return false;
+    }
+    if (!opts.quiet && topicEl) topicEl.classList.remove('is-error');
+    toolState.descriptions.result = makeDescription({
+      topic: toolState.descriptions.topic, brand: toolState.descriptions.brand, keywords: toolState.descriptions.keywords,
+      cta: toolState.descriptions.cta, platform: toolState.descriptions.platform, tone: toolState.descriptions.tone,
+      includes: { chapters: toolState.descriptions.chapters !== false, hashtags: toolState.descriptions.hashtags !== false, tags: toolState.descriptions.tags !== false },
+    });
+    saveToolsDraft();
+    renderDescriptionResults();
+    return true;
+  }
+  function readScriptForm() {
+    const s = toolState.scripts;
+    const val = (id) => { const n = document.getElementById(id); return n ? n.value : ''; };
+    s.topic = val('script-topic'); s.hook = val('script-hook'); s.audience = val('script-audience');
+    s.points = val('script-points'); s.cta = val('script-cta');
+  }
+  function generateScripts(opts) {
+    opts = opts || {};
+    readScriptForm();
+    const topicEl = document.getElementById('script-topic');
+    if (!cleanPhrase(toolState.scripts.topic)) {
+      if (!opts.quiet) { flagFieldError(topicEl); showToast('Add a topic first — e.g. “Instagram growth” or “cold coffee recipe”.', 3200); }
+      return false;
+    }
+    if (!opts.quiet && topicEl) topicEl.classList.remove('is-error');
+    toolState.scripts.result = makeScript({
+      topic: toolState.scripts.topic, hook: toolState.scripts.hook, audience: toolState.scripts.audience,
+      points: toolState.scripts.points, cta: toolState.scripts.cta,
+      format: toolState.scripts.format, tone: toolState.scripts.tone,
+    });
+    saveToolsDraft();
+    renderScriptResults();
+    return true;
+  }
+  function syncDescPlatformGuards() {
+    const isYT = toolState.descriptions.platform === 'youtube';
+    ['desc-chapters', 'desc-tags'].forEach((id) => {
+      const cb = document.getElementById(id); if (!cb) return;
+      cb.disabled = !isYT;
+      const chip = cb.closest('.check-chip');
+      if (chip) chip.classList.toggle('is-disabled', !isYT);
+    });
+  }
+
+  /* ------------------------------------------------------------------ Cross-tool integrations */
+  function groupBeatsForScenes(beats, max) {
+    let groups = beats.map((b) => ({ label: b.label, text: b.text }));
+    while (groups.length > max) {
+      let best = 0, bestLen = Infinity;
+      for (let i = 0; i < groups.length - 1; i++) {
+        // Penalise merging the final pair so the CTA usually stays its own scene.
+        const len = groups[i].text.length + groups[i + 1].text.length + (i === groups.length - 2 ? 1000 : 0);
+        if (len < bestLen) { bestLen = len; best = i; }
+      }
+      groups.splice(best, 2, { label: groups[best].label, text: groups[best].text + ' ' + groups[best + 1].text });
+    }
+    return groups;
+  }
+  function scrollStudioIntoView() {
+    const shell = document.getElementById('studio-shell'); if (!shell) return;
+    try { shell.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { try { shell.scrollIntoView(); } catch (e2) { /* ignore */ } }
+  }
+  function sendScriptToVoiceover(mode) {
+    const res = toolState.scripts.result;
+    if (!res || !Array.isArray(res.beats) || !res.beats.length) return;
+    if (mode === 'project') {
+      const groups = groupBeatsForScenes(res.beats, 6);
+      const tone = SCRIPT_TONES[res.tone] || SCRIPT_TONES.energetic;
+      project.title = String(res.title || cleanPhrase(res.topic) || 'Creator script').slice(0, 80);
+      project.scenes = groups.map((g, i) => makeScene({
+        text: g.text.slice(0, MAX_CHARS),
+        voices: { cloud: tone.edge, neural: tone.kokoro, device: '' },
+        pause: i === groups.length - 1 ? 0 : 0.5,
+      }));
+      saveProject();
+      setStudioMode('project');
+      setPane('voice');
+      renderProjectScenes();
+      scrollStudioIntoView();
+      showToast('Script split into ' + groups.length + ' scenes — pick voices, then press Generate project.', 4200);
+    } else {
+      el.textarea.value = (res.spokenText || '').slice(0, MAX_CHARS);
+      updateCounter();
+      saveDraft();
+      setStudioMode('quick');
+      setPane('voice');
+      scrollStudioIntoView();
+      try { el.textarea.focus({ preventScroll: true }); } catch (e) { try { el.textarea.focus(); } catch (e2) { /* ignore */ } }
+      showToast('Script loaded into Voiceover Studio — press Generate speech.', 3600);
+    }
+  }
+  function sendTitleToScript(titleText) {
+    const topic = cleanPhrase(toolState.titles.topic, 120);
+    if (!topic) { showToast('Add a topic first.', 2000); return; }
+    const cleanTitle = cleanPhrase(titleText, 160);
+    setPane('scripts');
+    const topicEl = document.getElementById('script-topic');
+    const hookEl = document.getElementById('script-hook');
+    if (topicEl) topicEl.value = topic;
+    if (hookEl) hookEl.value = cleanTitle;
+    toolState.scripts.topic = topic;
+    toolState.scripts.hook = cleanTitle;
+    generateScripts();
+    showToast('Title added as the opening hook — script drafted.', 2800);
+  }
+  function sendDescToScript() {
+    const res = toolState.descriptions.result;
+    if (!res) return;
+    const hookLine = (res.description.split('\n').find((l) => l.trim()) || '').trim();
+    const cleanHook = hookLine && hookLine.length <= 160 ? cleanPhrase(hookLine, 160) : '';
+    setPane('scripts');
+    const topicEl = document.getElementById('script-topic');
+    const hookEl = document.getElementById('script-hook');
+    if (topicEl) topicEl.value = res.topic;
+    if (hookEl) hookEl.value = cleanHook;
+    toolState.scripts.topic = res.topic;
+    toolState.scripts.hook = cleanHook;
+    generateScripts();
+    showToast('Script drafted from your description.', 2800);
+  }
+
+  /* ------------------------------------------------------------------ Sidebar workspace switching */
+  function paneFromHash() {
+    const h = String(location.hash || '').replace(/^#/, '').toLowerCase();
+    return CREATOR_PANES.indexOf(h) >= 0 ? h : '';
+  }
+  function currentPane() {
+    const shell = document.getElementById('studio-shell');
+    const p = shell && shell.dataset ? shell.dataset.pane : '';
+    return CREATOR_PANES.indexOf(p) >= 0 ? p : 'voice';
+  }
+  function centerActiveSidebarTab(smooth) {
+    // On phones the left menu turns into a horizontal scroller: keep the
+    // selected studio visible when switching from code/integrations.
+    const nav = document.getElementById('sidebar-nav');
+    if (!nav || nav.scrollWidth <= nav.clientWidth + 1) return;
+    const btn = nav.querySelector('.sidebar-item.active');
+    if (!btn) return;
+    const nr = nav.getBoundingClientRect();
+    const br = btn.getBoundingClientRect();
+    const target = Math.max(0, nav.scrollLeft + (br.left - nr.left) - (nr.width - br.width) / 2);
+    try { nav.scrollTo({ left: target, behavior: smooth === false ? 'auto' : 'smooth' }); }
+    catch (e) { nav.scrollLeft = target; }
+  }
+  function setPane(pane, opts) {
+    opts = opts || {};
+    if (CREATOR_PANES.indexOf(pane) < 0) pane = 'voice';
+    const shell = document.getElementById('studio-shell');
+    if (!shell) return;
+    const changed = currentPane() !== pane;
+    toolState.pane = pane;
+    shell.dataset.pane = pane;
+    store.set(TOOL_PANE_KEY, pane);
+    $$('#sidebar-nav .sidebar-item').forEach((btn) => {
+      const on = btn.dataset.pane === pane;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      btn.tabIndex = on ? 0 : -1;
+      if (on && opts.focus) { try { btn.focus(); } catch (e) { /* ignore */ } }
+    });
+    centerActiveSidebarTab();
+    $$('.studio-pane').forEach((p) => { p.hidden = p.dataset.pane !== pane; });
+    if (pane !== 'voice') {
+      try { if (el.voicePop && !el.voicePop.hidden) toggleVoicePopover(false); } catch (e) { /* ignore */ }
+    }
+    if (!opts.keepHash) {
+      try {
+        const base = location.pathname + location.search;
+        history.replaceState(null, '', pane === 'voice' ? base : '#' + pane);
+      } catch (e) { /* file:// or sandboxed history */ }
+    }
+    if (opts.scroll) scrollStudioIntoView();
+    if (changed || opts.focus) {
+      try { document.dispatchEvent(new CustomEvent('ulrion:pane-changed', { detail: { pane } })); } catch (e) { /* old browsers */ }
+    }
+  }
+
+  function bindPillGroup(groupId, onChange) {
+    const group = document.getElementById(groupId);
+    if (!group) return;
+    group.addEventListener('click', (e) => {
+      const btn = e.target.closest('.choice-pill');
+      if (!btn || !group.contains(btn)) return;
+      const value = btn.dataset.value;
+      $$('.choice-pill', group).forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      if (typeof onChange === 'function') onChange(value);
+    });
+  }
+
+  function bindExamples(paneId, inputId, after) {
+    const pane = document.getElementById(paneId);
+    const input = document.getElementById(inputId);
+    if (!pane || !input) return;
+    pane.addEventListener('click', (e) => {
+      const chip = e.target.closest('.example-chip');
+      if (!chip || !pane.contains(chip)) return;
+      const topic = chip.dataset.exampleTopic || chip.textContent.trim();
+      if (!topic) return;
+      input.value = topic;
+      input.classList.remove('is-error');
+      if (typeof after === 'function') after(topic);
+    });
+  }
+
+  function bindSavedPanel(tool) {
+    const ui = SAVED_UI[tool];
+    const wrap = ui ? document.getElementById(ui.wrap) : null;
+    if (!wrap) return;
+    wrap.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-saved-act]');
+      if (!btn || !wrap.contains(btn)) return;
+      const act = btn.dataset.savedAct;
+      const arr = loadLibrary(tool);
+      if (act === 'clear-all') {
+        if (!arr.length) return;
+        saveLibrary(tool, []);
+        renderSaved(tool);
+        showToast('Cleared saved ' + tool + '.', 2200);
+        return;
+      }
+      const item = arr.find((it) => it.id === btn.dataset.id);
+      if (!item) return;
+      if (act === 'copy') copyToClipboard(item.text, 'Copied from saved ' + tool + '.');
+      else if (act === 'remove') {
+        saveLibrary(tool, arr.filter((it) => it.id !== item.id));
+        renderSaved(tool);
+        showToast('Removed from saved ' + tool + '.', 2000);
+      }
+    });
+  }
+
+  function bindCreatorEvents() {
+    const nav = document.getElementById('sidebar-nav');
+    if (nav) {
+      nav.addEventListener('click', (e) => {
+        const btn = e.target.closest('.sidebar-item');
+        if (!btn || !nav.contains(btn)) return;
+        setPane(btn.dataset.pane);
+      });
+      nav.addEventListener('keydown', (e) => {
+        const items = $$('.sidebar-item', nav);
+        const idx = items.indexOf(document.activeElement);
+        if (idx < 0) return;
+        let next = -1;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = (idx + 1) % items.length;
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = (idx - 1 + items.length) % items.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = items.length - 1;
+        if (next >= 0) {
+          e.preventDefault();
+          setPane(items[next].dataset.pane, { focus: true });
+        }
+      });
+    }
+    window.addEventListener('hashchange', () => {
+      const p = paneFromHash();
+      if (p) setPane(p, { keepHash: true });
+    });
+    window.addEventListener('ulrion:auth-changed', () => {
+      // The studio is revealed asynchronously after sign-in; re-centre the
+      // active studio tab once it is actually visible.
+      setTimeout(() => centerActiveSidebarTab(false), 80);
+    });
+
+    /* ---- Titles ---- */
+    const titleTopic = document.getElementById('title-topic');
+    const titleAudience = document.getElementById('title-audience');
+    const titleCount = document.getElementById('title-count');
+    if (titleTopic) titleTopic.addEventListener('input', () => { toolState.titles.topic = titleTopic.value; saveToolsDraft(); });
+    if (titleAudience) titleAudience.addEventListener('input', () => { toolState.titles.audience = titleAudience.value; saveToolsDraft(); });
+    if (titleCount) titleCount.addEventListener('change', () => {
+      toolState.titles.count = Number(titleCount.value) || 10;
+      saveToolsDraft();
+      if (toolState.titles.results.length && cleanPhrase(toolState.titles.topic)) generateTitles({ quiet: true });
+    });
+    bindPillGroup('title-platform', (v) => {
+      toolState.titles.platform = v; saveToolsDraft();
+      if (toolState.titles.results.length && cleanPhrase(toolState.titles.topic)) generateTitles({ quiet: true });
+    });
+    bindPillGroup('title-tone', (v) => {
+      toolState.titles.tone = v; saveToolsDraft();
+      if (toolState.titles.results.length && cleanPhrase(toolState.titles.topic)) generateTitles({ quiet: true });
+    });
+    bindExamples('pane-titles', 'title-topic', () => { generateTitles(); });
+    const tGen = document.getElementById('btn-title-generate');
+    if (tGen) tGen.addEventListener('click', () => generateTitles());
+    const tCopy = document.getElementById('btn-title-copy-all');
+    if (tCopy) tCopy.addEventListener('click', () => {
+      const list = toolState.titles.results || [];
+      if (!list.length) return;
+      copyToClipboard(list.map((r) => r.text).join('\n'), 'All titles copied.');
+    });
+    const tList = document.getElementById('title-results');
+    if (tList) tList.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-title-act]');
+      if (!btn || !tList.contains(btn)) return;
+      const item = (toolState.titles.results || [])[Number(btn.dataset.idx)];
+      if (!item) return;
+      const act = btn.dataset.titleAct;
+      if (act === 'copy') copyToClipboard(item.text, 'Title copied.');
+      else if (act === 'save') {
+        const plat = TITLE_PLATFORMS[toolState.titles.platform] || TITLE_PLATFORMS.youtube;
+        const added = addToLibrary('titles', { text: item.text, meta: plat.label + ' · ' + (item.style || 'Title') });
+        if (added) { btn.classList.add('is-done'); btn.textContent = 'Saved'; }
+      } else if (act === 'script') sendTitleToScript(item.text);
+    });
+    bindSavedPanel('titles');
+
+    /* ---- Descriptions ---- */
+    ['desc-topic', 'desc-brand', 'desc-keywords', 'desc-cta'].forEach((id) => {
+      const n = document.getElementById(id);
+      if (n) n.addEventListener('input', () => { readDescForm(); saveToolsDraft(); });
+    });
+    ['desc-chapters', 'desc-hashtags', 'desc-tags'].forEach((id) => {
+      const n = document.getElementById(id);
+      if (n) n.addEventListener('change', () => {
+        readDescForm(); saveToolsDraft();
+        if (toolState.descriptions.result && cleanPhrase(toolState.descriptions.topic)) generateDescriptions({ quiet: true });
+      });
+    });
+    bindPillGroup('desc-platform', (v) => {
+      toolState.descriptions.platform = v;
+      syncDescPlatformGuards(); saveToolsDraft();
+      if (toolState.descriptions.result && cleanPhrase(toolState.descriptions.topic)) generateDescriptions({ quiet: true });
+    });
+    bindPillGroup('desc-tone', (v) => {
+      toolState.descriptions.tone = v; saveToolsDraft();
+      if (toolState.descriptions.result && cleanPhrase(toolState.descriptions.topic)) generateDescriptions({ quiet: true });
+    });
+    bindExamples('pane-descriptions', 'desc-topic', () => { generateDescriptions(); });
+    const dGen = document.getElementById('btn-desc-generate');
+    if (dGen) dGen.addEventListener('click', () => generateDescriptions());
+    const dCopy = document.getElementById('btn-desc-copy-all');
+    if (dCopy) dCopy.addEventListener('click', () => {
+      const res = toolState.descriptions.result; if (!res) return;
+      copyToClipboard(res.fullText, 'Description, hashtags and tags copied.');
+    });
+    const dSave = document.getElementById('btn-desc-save');
+    if (dSave) dSave.addEventListener('click', () => {
+      const res = toolState.descriptions.result; if (!res) return;
+      addToLibrary('descriptions', { text: res.fullText, meta: (DESC_PLATFORMS[res.platform] || DESC_PLATFORMS.youtube).label + ' · ' + (DESC_TONES[res.tone] || DESC_TONES.value).label });
+    });
+    const dScript = document.getElementById('btn-desc-to-script');
+    if (dScript) dScript.addEventListener('click', sendDescToScript);
+    const dList = document.getElementById('desc-results');
+    if (dList) dList.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-desc-act="copy-block"]');
+      if (!btn || !dList.contains(btn)) return;
+      const res = toolState.descriptions.result; if (!res) return;
+      const block = btn.dataset.block;
+      let text = '';
+      if (block === 'description') text = res.description;
+      else if (block === 'hashtags') text = (res.hashtags || []).join(' ');
+      else if (block === 'tags') text = (res.tags || []).join(', ');
+      if (!text) return;
+      copyToClipboard(text, block === 'tags' ? 'Tags copied.' : 'Copied.');
+    });
+    bindSavedPanel('descriptions');
+
+    /* ---- Scripts ---- */
+    ['script-topic', 'script-hook', 'script-audience', 'script-points', 'script-cta'].forEach((id) => {
+      const n = document.getElementById(id);
+      if (n) n.addEventListener('input', () => { readScriptForm(); saveToolsDraft(); });
+    });
+    bindPillGroup('script-format', (v) => {
+      toolState.scripts.format = v; saveToolsDraft();
+      if (toolState.scripts.result && cleanPhrase(toolState.scripts.topic)) generateScripts({ quiet: true });
+    });
+    bindPillGroup('script-tone', (v) => {
+      toolState.scripts.tone = v; saveToolsDraft();
+      if (toolState.scripts.result && cleanPhrase(toolState.scripts.topic)) generateScripts({ quiet: true });
+    });
+    bindExamples('pane-scripts', 'script-topic', () => { generateScripts(); });
+    const sGen = document.getElementById('btn-script-generate');
+    if (sGen) sGen.addEventListener('click', () => generateScripts());
+    const sCopy = document.getElementById('btn-script-copy');
+    if (sCopy) sCopy.addEventListener('click', () => {
+      const res = toolState.scripts.result; if (!res) return;
+      copyToClipboard(res.fullText, 'Script copied.');
+    });
+    const sSave = document.getElementById('btn-script-save');
+    if (sSave) sSave.addEventListener('click', () => {
+      const res = toolState.scripts.result; if (!res) return;
+      const fmt = SCRIPT_FORMATS[res.format] || SCRIPT_FORMATS.short30;
+      addToLibrary('scripts', { text: res.fullText, meta: fmt.label + ' · ' + (res.title || res.topic || 'Script') });
+    });
+    const sVoice = document.getElementById('btn-script-to-voice');
+    if (sVoice) sVoice.addEventListener('click', () => sendScriptToVoiceover('quick'));
+    const sProject = document.getElementById('btn-script-to-project');
+    if (sProject) sProject.addEventListener('click', () => sendScriptToVoiceover('project'));
+    const sList = document.getElementById('script-results');
+    if (sList) sList.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-script-act="copy-beat"]');
+      if (!btn || !sList.contains(btn)) return;
+      const res = toolState.scripts.result; if (!res) return;
+      const beat = res.beats[Number(btn.dataset.idx)];
+      if (!beat) return;
+      copyToClipboard(beat.text + (beat.cue ? '\n' + beat.cue : ''), 'Beat copied.');
+    });
+    bindSavedPanel('scripts');
+  }
+
+  function initCreatorTools() {
+    if (!document.getElementById('studio-shell')) return;
+    const t = toolState.titles, d = toolState.descriptions, s = toolState.scripts;
+    const setVal = (id, v) => { const n = document.getElementById(id); if (n) n.value = v == null ? '' : String(v); };
+    const setChk = (id, v) => { const n = document.getElementById(id); if (n) n.checked = !!v; };
+
+    setVal('title-topic', t.topic); setVal('title-audience', t.audience); setVal('title-count', t.count);
+    setPillGroup('title-platform', t.platform); setPillGroup('title-tone', t.tone);
+
+    setVal('desc-topic', d.topic); setVal('desc-brand', d.brand); setVal('desc-keywords', d.keywords); setVal('desc-cta', d.cta);
+    setPillGroup('desc-platform', d.platform); setPillGroup('desc-tone', d.tone);
+    setChk('desc-chapters', d.chapters); setChk('desc-hashtags', d.hashtags); setChk('desc-tags', d.tags);
+    syncDescPlatformGuards();
+
+    setVal('script-topic', s.topic); setVal('script-hook', s.hook); setVal('script-audience', s.audience);
+    setVal('script-points', s.points); setVal('script-cta', s.cta);
+    setPillGroup('script-format', s.format); setPillGroup('script-tone', s.tone);
+
+    renderTitleResults();
+    renderDescriptionResults();
+    renderScriptResults();
+    renderSaved('titles'); renderSaved('descriptions'); renderSaved('scripts');
+
+    bindCreatorEvents();
+
+    const storedPane = store.get(TOOL_PANE_KEY, 'voice');
+    const initialPane = paneFromHash() || (CREATOR_PANES.indexOf(storedPane) >= 0 ? storedPane : 'voice');
+    setPane(initialPane, { keepHash: true });
+
+    if (MOD_KEY !== 'Ctrl') {
+      $$('.tool-hint kbd').forEach((k) => { if (k.textContent === 'Ctrl') k.textContent = MOD_KEY; });
+    }
+  }
+
   function bindEvents() {
     bindAccountSync();
     bindProjectScenes();
@@ -3107,8 +4573,12 @@
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        if (el.dialog.open) return;
+        if (document.querySelector('dialog[open]')) return;
         e.preventDefault();
+        const pane = currentPane();
+        if (pane === 'titles') { generateTitles(); return; }
+        if (pane === 'descriptions') { generateDescriptions(); return; }
+        if (pane === 'scripts') { generateScripts(); return; }
         if (!state.busy) onGenerate();
       }
     });
@@ -3142,6 +4612,7 @@
     else window.addEventListener('resize', resizeWave);
 
     bindEvents();
+    initCreatorTools();
 
     // Initial engine: respects the last explicit choice; the cloud engine is
     // only activated after the server has been verified as reachable.
