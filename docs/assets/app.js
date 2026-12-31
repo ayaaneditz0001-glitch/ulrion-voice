@@ -13,6 +13,7 @@
   const NEURAL_CHUNK = 320;
   const PEAK_BUCKETS = 480;
   const HISTORY_LIMIT = 6;
+  const PROJECT_SCENE_LIMIT = 20;
 
   const ENGINE_LABEL = { cloud: 'Cloud server', neural: 'In-browser AI', device: 'Device voices' };
   const MOD_KEY = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '') ? '⌘' : 'Ctrl';
@@ -21,6 +22,8 @@
     "Hey there! Welcome to Ulrion Voice — the free text to speech studio that never asks for a credit card. Type anything you like, pick one of the neural voices, and press Generate. In just a moment your words come alive: natural, clear, and ready to download as a WAV file.",
     "The lighthouse keeper had not spoken to another soul in eleven days. Still, every evening at dusk, he climbed the spiral stairs, polished the great lens and lit the lamp — because somewhere out on the dark water, someone might be looking for home.",
     "Here is a fun fact: the human voice can produce a sound that is barely a whisper, and seconds later a shout heard across a stadium. Now your words can do the same. Write a script, paste an article or compose a poem — then sit back and listen.",
+    "Stop scrolling — this is the one AI voice trick nobody told you about. In the next thirty seconds, I'm going to show you how to turn any script into a studio-quality voiceover, without a microphone, without a subscription, and without spending a single rupee. Save this video before it disappears.",
+    "In this video, we're breaking down three simple habits that can change the way you create content forever. Number one is easier than you think, and by the end you'll be ready to try it today. Let's get into it.",
   ];
 
   /* Short phrases used when auditioning a voice from the picker. */
@@ -57,6 +60,21 @@
 
   const TOP_VOICES = new Set(['af_heart', 'af_bella', 'bf_emma', 'af_nicole']);
   const VOICE_LABELS = { af_heart: 'Heart', af_bella: 'Bella', bf_emma: 'Emma' };
+
+  /* Creator-focused presets: popular YouTube / Instagram / storytelling styles.
+     "edge" is the cloud (Edge Neural) voice; "kokoro" is the in-browser fallback. */
+  const CREATOR_PRESETS = [
+    { id: 'narrator', label: 'YouTube Narrator', tone: 'Warm · confident', edge: 'edge:en-US-AndrewNeural', kokoro: 'am_michael', speed: 1.0 },
+    { id: 'reel', label: 'Reel / Shorts Hook', tone: 'Bright · fast', edge: 'edge:en-US-AvaNeural', kokoro: 'af_heart', speed: 1.1 },
+    { id: 'story', label: 'Storytime', tone: 'Calm · expressive', edge: 'edge:en-GB-HollieNeural', kokoro: 'bf_emma', speed: 0.95 },
+    { id: 'documentary', label: 'Documentary', tone: 'Deep · cinematic', edge: 'edge:en-US-ChristopherNeural', kokoro: 'am_onyx', speed: 0.9 },
+    { id: 'podcast', label: 'Podcast Host', tone: 'Casual · clear', edge: 'edge:en-US-BrianNeural', kokoro: 'am_adam', speed: 1.0 },
+    { id: 'motivation', label: 'Motivational', tone: 'Bold · punchy', edge: 'edge:en-US-GuyNeural', kokoro: 'am_fenrir', speed: 1.0 },
+    { id: 'ad', label: 'Ad / Promo', tone: 'Friendly · upbeat', edge: 'edge:en-US-JennyNeural', kokoro: 'af_nicole', speed: 1.05 },
+    { id: 'calm', label: 'Calm / ASMR', tone: 'Soft · soothing', edge: 'edge:en-US-EmmaNeural', kokoro: 'af_bella', speed: 0.9 },
+    { id: 'india', label: 'Indian Creator', tone: 'Expressive Indian English', edge: 'edge:en-IN-NeerjaExpressiveNeural', kokoro: 'af_heart', speed: 1.0 },
+    { id: 'gaming', label: 'Gaming / Energy', tone: 'Lively · playful', edge: 'edge:en-US-EricNeural', kokoro: 'am_puck', speed: 1.1 },
+  ];
 
   /* English voices bundled with kokoro-js (in-browser engine) */
   const NEURAL_IDS = [
@@ -134,8 +152,11 @@
     engineButtons: $('#engine-buttons'), cloudBadge: $('#cloud-badge'),
     voiceBtn: $('#voice-button'), voiceAvatar: $('#voice-avatar'), voiceName: $('#voice-name'), voiceSub: $('#voice-sub'), voicePop: $('#voice-pop'),
     speed: $('#speed'), speedValue: $('#speed-value'), pitchControl: $('#pitch-control'), pitch: $('#pitch'), pitchValue: $('#pitch-value'),
-    generate: $('#btn-generate'), genIdle: $('#btn-generate .gen-idle'), genBusy: $('#btn-generate .gen-busy'), genBusyText: $('#gen-busy-text'),
+    generate: $('#btn-generate'), genIdle: $('#btn-generate .gen-idle'), genIdleText: $('#gen-idle-text'), genBusy: $('#btn-generate .gen-busy'), genBusyText: $('#gen-busy-text'),
     cancel: $('#btn-cancel'), hint: $('#gen-hint'),
+    modeTabs: $('#studio-mode-tabs'), quickEditor: $('#quick-editor'), creatorPresets: $('#creator-presets'), presetRow: $('#preset-row'),
+    voiceLabel: $('#voice-label'), projectPanel: $('#project-panel'), projectTitle: $('#project-title'), projectScenes: $('#scenes'),
+    projectStats: $('#project-stats'), btnAddScene: $('#btn-add-scene'), btnProjectExample: $('#btn-project-example'), btnProjectClear: $('#btn-project-clear'),
     alert: $('#alert'), alertText: $('#alert-text'),
     playerCard: $('#player-card'), playerAvatar: $('#player-avatar'), playerVoice: $('#player-voice'), playerMeta: $('#player-meta'), download: $('#btn-download'), downloadLabel: $('#download-label'),
     waveWrap: $('#wave-wrap'), waveCanvas: $('#wave'), playBtn: $('#btn-play'), iconPlay: $('#icon-play'), iconPause: $('#icon-pause'),
@@ -195,7 +216,12 @@
     history: [],
     sampleIdx: 0,
     neuralProgressCb: null,
+    studioMode: 'quick',
   };
+
+  /* Creator project state (multi-scene, multi-voice script). Persisted locally. */
+  const project = { title: '', scenes: [] };
+  let projectDecodeCtx = null;
 
   let pollTimer = 0;
   let toastTimer = 0;
@@ -434,6 +460,8 @@
           updateHint();
           if (!el.voicePop.hidden) renderVoicePopover();
         }
+        if (state.studioMode === 'project') renderProjectScenes();
+        updatePresetActive();
       }
     } catch (e) { /* voices will be fetched again on next probe */ }
   }
@@ -531,6 +559,7 @@
       ensureVoice();
       renderVoiceButton();
       if (!el.voicePop.hidden) renderVoicePopover();
+      if (state.studioMode === 'project') renderProjectScenes();
     }
   }
 
@@ -589,10 +618,13 @@
     }
     state.engine = engine;
     if (user) { state.userChoseEngine = true; store.set('vocalis.engine', engine); }
+    if (engine === 'cloud' && state.server.base && !state.voices.cloud.length) loadCloudVoices();
     ensureVoice();
     renderVoiceButton();
     updateEngineUI();
     updateHint();
+    updatePresetActive();
+    if (state.studioMode === 'project') renderProjectScenes();
     if (!el.voicePop.hidden) renderVoicePopover();
     return true;
   }
@@ -621,6 +653,15 @@
   };
   function updateHint() {
     if (!el.hint) return;
+    if (state.studioMode === 'project') {
+      const tail = ` <span class="kbd-tip">· <kbd>${MOD_KEY}</kbd> + <kbd>Enter</kbd></span>`;
+      if (state.engine === 'device') {
+        el.hint.innerHTML = `Device voices can’t be recorded into a WAV — switch to Cloud server or In-browser AI to generate the project.${tail}`;
+      } else {
+        el.hint.innerHTML = `Scenes are generated one by one and stitched into a single WAV file.${tail}`;
+      }
+      return;
+    }
     const fn = ENGINE_HINT[state.engine];
     el.hint.innerHTML = `${fn ? fn() : ''} <span class="kbd-tip">· <kbd>${MOD_KEY}</kbd> + <kbd>Enter</kbd></span>`;
   }
@@ -648,7 +689,8 @@
       btn.title = on ? 'Remove from favourites' : 'Save to favourites';
     });
     const p = document.getElementById('btn-fav-player');
-    if (p && Player.item && Player.item.voice) {
+    if (p) p.hidden = !!(Player.item && Player.item.projectTitle);
+    if (p && Player.item && Player.item.voice && !Player.item.projectTitle) {
       const on = isFavVoice(Player.item.voice.id);
       p.classList.toggle('active', on);
       p.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -676,6 +718,7 @@
       : v.kind === 'edge'
         ? v.language_name + ' · Edge Neural' + fav
         : v.language_name + ' · ' + (v.gender === 'female' ? 'Female' : 'Male') + fav;
+    updatePresetActive();
   }
 
   function getRecentVoiceIds(engine) {
@@ -899,6 +942,7 @@
   function toggleVoicePopover(force) {
     const open = typeof force === 'boolean' ? force : el.voicePop.hidden;
     if (open) {
+      stopProjectPreview();
       if (state.engine === 'cloud' && !state.voices.cloud.length && state.server.base) loadCloudVoices();
       renderVoicePopover();
       el.voicePop.hidden = false;
@@ -1212,10 +1256,809 @@
     return msg.length > 420 ? msg.slice(0, 420) + '…' : msg;
   }
 
+  /* ============================================================================
+     CREATOR STUDIO — presets, multi-scene projects
+     ========================================================================== */
+  const PROJECT_DEFAULT_PAUSE = 0.8;
+  const PAUSE_CHOICES = [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
+  const EXAMPLE_PROJECT = {
+    title: 'YouTube short — Creator Studio demo',
+    scenes: [
+      {
+        text: 'Stop scrolling — this is the one AI voice trick nobody told you about.',
+        voices: { cloud: 'edge:en-US-AvaNeural', neural: 'af_heart' }, pause: 0.4,
+      },
+      {
+        text: 'In the next thirty seconds, I\u2019ll show you how creators turn plain scripts into studio-quality voiceovers \u2014 without a microphone, and without spending a rupee.',
+        voices: { cloud: 'edge:en-US-AndrewNeural', neural: 'am_michael' }, pause: 0.6,
+      },
+      {
+        text: 'Write your script, pick a voice, and download your voiceover in seconds. Try Ulrion Voice free today.',
+        voices: { cloud: 'edge:en-US-JennyNeural', neural: 'af_nicole' }, pause: 0.5,
+      },
+    ],
+  };
+  const SCENE_ICONS = {
+    up: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>',
+    down: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+    play: '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M8 5.4v13.2a.8.8 0 0 0 1.2.7l10.6-6.6a.8.8 0 0 0 0-1.4L9.2 4.7A.8.8 0 0 0 8 5.4Z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',
+  };
+
+  const projectPreview = { token: 0, audio: null, url: '', ctrl: null, btn: null, sceneId: '', device: false, utter: null };
+
+  function countWords(text) {
+    const m = String(text || '').trim().match(/\S+/g);
+    return m ? m.length : 0;
+  }
+
+  /* ---------------------------------------------------------------- Creator presets */
+  function renderPresets() {
+    if (!el.presetRow) return;
+    const frag = document.createDocumentFragment();
+    CREATOR_PRESETS.forEach((p) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'preset-chip';
+      btn.dataset.preset = p.id;
+      btn.title = p.label + ' \u2014 ' + p.tone;
+      const b = document.createElement('b');
+      b.textContent = p.label;
+      const s = document.createElement('small');
+      s.textContent = p.tone;
+      btn.append(b, s);
+      btn.addEventListener('click', () => applyPreset(p.id));
+      frag.append(btn);
+    });
+    el.presetRow.replaceChildren(frag);
+    updatePresetActive();
+  }
+
+  function applyPreset(id) {
+    const p = CREATOR_PRESETS.find((x) => x.id === id);
+    if (!p) return;
+    state.speed = p.speed;
+    syncSpeedUI();
+    store.set('vocalis.speed', String(state.speed));
+    // Store the matching voice for both AI engines so switching engines keeps the style.
+    state.voice.cloud = p.edge;
+    state.voice.neural = p.kokoro;
+    store.set('vocalis.voice.cloud', p.edge);
+    store.set('vocalis.voice.neural', p.kokoro);
+    if (state.engine === 'cloud' && state.server.base && !state.voices.cloud.length) loadCloudVoices();
+    ensureVoice();
+    renderVoiceButton();
+    updatePresetActive();
+    if (state.engine === 'device') {
+      showToast('Preset saved for Cloud server & In-browser AI \u2014 device voices keep their own style. Pick a preset after switching engines.', 3600);
+    } else {
+      showToast('Preset applied: ' + p.label + ' \u00b7 ' + p.tone + '.', 2600);
+    }
+  }
+
+  function updatePresetActive() {
+    if (!el.presetRow) return;
+    $$('.preset-chip', el.presetRow).forEach((chip) => {
+      const p = CREATOR_PRESETS.find((x) => x.id === chip.dataset.preset);
+      let on = false;
+      if (p) {
+        const sameSpeed = Math.abs(state.speed - p.speed) < 0.011;
+        if (state.engine === 'cloud') on = sameSpeed && state.voice.cloud === p.edge;
+        else if (state.engine === 'neural') on = sameSpeed && state.voice.neural === p.kokoro;
+      }
+      chip.classList.toggle('active', on);
+      chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  /* ---------------------------------------------------------------- Project state */
+  function makeScene(seed) {
+    seed = seed || {};
+    const voices = Object.assign({ cloud: '', neural: '', device: '' }, seed.voices || {});
+    if (!voices.cloud) voices.cloud = state.voice.cloud || '';
+    if (!voices.neural) voices.neural = state.voice.neural || '';
+    if (!voices.device) voices.device = state.voice.device || '';
+    const pause = Number(seed.pause);
+    return {
+      id: typeof seed.id === 'string' && seed.id ? seed.id : uid(),
+      text: typeof seed.text === 'string' ? seed.text.slice(0, MAX_CHARS) : '',
+      voices,
+      pause: isFinite(pause) ? clamp(pause, 0, 10) : PROJECT_DEFAULT_PAUSE,
+    };
+  }
+
+  function loadProject() {
+    project.title = '';
+    project.scenes = [];
+    const raw = store.get('vocalis.project', '');
+    if (raw) {
+      try {
+        const data = JSON.parse(raw);
+        if (data && typeof data === 'object') {
+          project.title = typeof data.title === 'string' ? data.title.slice(0, 80) : '';
+          if (Array.isArray(data.scenes)) {
+            project.scenes = data.scenes.slice(0, PROJECT_SCENE_LIMIT).map((s) => makeScene(s || {}));
+          }
+        }
+      } catch (e) { /* corrupted save — start fresh */ }
+    }
+    if (!project.scenes.length) project.scenes = [makeScene(), makeScene()];
+    if (el.projectTitle) el.projectTitle.value = project.title;
+  }
+
+  function saveProject() {
+    try {
+      store.set('vocalis.project', JSON.stringify({
+        title: project.title,
+        scenes: project.scenes.map((s) => ({ id: s.id, text: s.text, voices: s.voices, pause: s.pause })),
+      }));
+    } catch (e) { /* ignore quota errors */ }
+  }
+
+  function findScene(id) {
+    return project.scenes.find((s) => s.id === id) || null;
+  }
+
+  function updateProjectStats() {
+    if (!el.projectStats) return;
+    const n = project.scenes.length;
+    let words = 0;
+    project.scenes.forEach((s) => { words += countWords(s.text); });
+    el.projectStats.textContent = n + (n === 1 ? ' scene' : ' scenes') + ' \u00b7 ' + words + (words === 1 ? ' word' : ' words');
+  }
+
+  function updateSceneWordCount(card, scene) {
+    const node = card && card.querySelector('.scene-words');
+    if (node) {
+      const n = countWords(scene.text);
+      node.textContent = n + (n === 1 ? ' word' : ' words');
+    }
+  }
+
+  function resolveSceneVoice(scene, engine) {
+    const list = getEngineVoices(engine) || [];
+    let id = (scene.voices && scene.voices[engine]) || '';
+    let v = list.find((x) => x.id === id) || null;
+    if (!v && engine === state.engine) v = currentVoice();
+    if (!v) v = list.find((x) => x.id === 'af_heart') || list[0] || null;
+    if (v) {
+      if (!scene.voices) scene.voices = { cloud: '', neural: '', device: '' };
+      scene.voices[engine] = v.id;
+    }
+    return v || null;
+  }
+
+  /* ---------------------------------------------------------------- Project UI */
+  function setStudioMode(mode, opts) {
+    opts = opts || {};
+    const next = mode === 'project' ? 'project' : 'quick';
+    state.studioMode = next;
+    if (!opts.silent) store.set('vocalis.mode', next);
+    if (el.modeTabs) {
+      $$('.studio-tab', el.modeTabs).forEach((tab) => {
+        const on = tab.dataset.mode === next;
+        tab.classList.toggle('active', on);
+        tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    }
+    const isProject = next === 'project';
+    if (el.quickEditor) el.quickEditor.hidden = isProject;
+    if (el.creatorPresets) el.creatorPresets.hidden = isProject;
+    if (el.projectPanel) el.projectPanel.hidden = !isProject;
+    const voiceControl = el.voiceBtn ? el.voiceBtn.closest('.voice-control') : null;
+    if (voiceControl) voiceControl.hidden = isProject;
+    if (el.studioCard) {
+      el.studioCard.dataset.studioMode = next;
+      el.studioCard.classList.toggle('project-mode', isProject);
+    }
+    if (el.genIdleText) el.genIdleText.textContent = isProject ? 'Generate project' : 'Generate speech';
+    if (isProject) {
+      if (!project.scenes.length) project.scenes = [makeScene(), makeScene()];
+      toggleVoicePopover(false);
+      stopVoicePreview();
+      renderProjectScenes();
+    } else {
+      stopProjectPreview();
+    }
+    updateHint();
+    updatePresetActive();
+  }
+
+  function setScenePreviewBtn(btn, mode) {
+    if (!btn) return;
+    const loading = mode === 'loading';
+    const playing = mode === 'playing';
+    btn.classList.toggle('loading', loading);
+    btn.classList.toggle('playing', playing);
+    btn.disabled = loading;
+    btn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    const icon = loading ? '<span class="spinner" aria-hidden="true"></span>' : (playing ? SCENE_ICONS.pause : SCENE_ICONS.play);
+    const label = loading ? 'Loading\u2026' : (playing ? 'Stop' : 'Preview');
+    btn.innerHTML = icon + '<span>' + label + '</span>';
+  }
+
+  function buildSceneCard(scene, idx, list, engine) {
+    const card = document.createElement('article');
+    card.className = 'scene-card';
+    card.dataset.id = scene.id;
+
+    const head = document.createElement('div');
+    head.className = 'scene-head';
+    const num = document.createElement('span');
+    num.className = 'scene-num';
+    num.textContent = 'Scene ' + (idx + 1);
+    const actions = document.createElement('div');
+    actions.className = 'scene-actions';
+
+    const iconBtn = (act, label, icon, disabled) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'icon-btn scene-icon';
+      b.dataset.act = act;
+      b.setAttribute('aria-label', label);
+      b.title = label;
+      b.innerHTML = icon;
+      b.disabled = !!disabled;
+      return b;
+    };
+    actions.append(
+      iconBtn('up', 'Move scene up', SCENE_ICONS.up, idx === 0),
+      iconBtn('down', 'Move scene down', SCENE_ICONS.down, idx === project.scenes.length - 1)
+    );
+
+    const previewBtn = document.createElement('button');
+    previewBtn.type = 'button';
+    previewBtn.className = 'scene-preview-btn';
+    previewBtn.dataset.act = 'preview';
+    previewBtn.title = 'Preview this scene';
+    setScenePreviewBtn(previewBtn, 'idle');
+    actions.append(previewBtn);
+
+    actions.append(
+      iconBtn('duplicate', 'Duplicate scene', SCENE_ICONS.copy, project.scenes.length >= PROJECT_SCENE_LIMIT),
+      iconBtn('delete', 'Delete scene', SCENE_ICONS.trash, false)
+    );
+    head.append(num, actions);
+
+    const ta = document.createElement('textarea');
+    ta.className = 'scene-text';
+    ta.rows = 3;
+    ta.maxLength = MAX_CHARS;
+    ta.spellcheck = true;
+    ta.placeholder = 'Write scene ' + (idx + 1) + ' \u2014 what should the voice say?';
+    ta.setAttribute('aria-label', 'Scene ' + (idx + 1) + ' script');
+    ta.value = scene.text;
+
+    const foot = document.createElement('div');
+    foot.className = 'scene-foot';
+
+    const voiceField = document.createElement('label');
+    voiceField.className = 'scene-field scene-voice-field';
+    const vLabel = document.createElement('span');
+    vLabel.className = 'scene-field-label';
+    vLabel.textContent = 'Voice';
+    const sel = document.createElement('select');
+    sel.className = 'scene-voice';
+    sel.dataset.act = 'voice';
+    sel.setAttribute('aria-label', 'Scene ' + (idx + 1) + ' voice');
+    if (!list.length) {
+      const o = document.createElement('option');
+      o.value = '';
+      o.textContent = engine === 'cloud' ? 'Cloud voices loading\u2026' : 'No voices available';
+      sel.append(o);
+      sel.disabled = true;
+    } else {
+      const groups = new Map();
+      list.forEach((v) => {
+        const key = v.group || v.language || 'other';
+        if (!groups.has(key)) groups.set(key, { label: v.group_name || v.language_name || 'Other', items: [] });
+        groups.get(key).items.push(v);
+      });
+      Array.from(groups.values())
+        .sort((a, b) => a.label.localeCompare(b.label))
+        .forEach((g) => {
+          const og = document.createElement('optgroup');
+          og.label = g.label;
+          g.items.slice().sort((a, b) => a.name.localeCompare(b.name)).forEach((v) => {
+            const o = document.createElement('option');
+            o.value = v.id;
+            const gtxt = v.gender === 'female' ? 'Female' : (v.gender === 'male' ? 'Male' : '');
+            o.textContent = v.name + (gtxt ? ' \u00b7 ' + gtxt : '');
+            og.append(o);
+          });
+          sel.append(og);
+        });
+      const resolved = resolveSceneVoice(scene, engine);
+      sel.value = resolved ? resolved.id : '';
+    }
+    voiceField.append(vLabel, sel);
+
+    const pauseField = document.createElement('label');
+    pauseField.className = 'scene-field scene-pause-field';
+    const pLabel = document.createElement('span');
+    pLabel.className = 'scene-field-label';
+    pLabel.textContent = 'Pause after';
+    const pauseSel = document.createElement('select');
+    pauseSel.className = 'scene-pause';
+    pauseSel.dataset.act = 'pause';
+    pauseSel.setAttribute('aria-label', 'Pause after scene ' + (idx + 1));
+    const choices = PAUSE_CHOICES.slice();
+    if (!choices.some((x) => Math.abs(x - scene.pause) < 0.001)) choices.push(scene.pause);
+    choices.sort((a, b) => a - b).forEach((sec) => {
+      const o = document.createElement('option');
+      o.value = String(sec);
+      o.textContent = sec === 0 ? 'No pause' : sec + 's';
+      pauseSel.append(o);
+    });
+    pauseSel.value = String(scene.pause);
+    pauseField.append(pLabel, pauseSel);
+
+    const words = document.createElement('span');
+    words.className = 'scene-words';
+    const wc = countWords(scene.text);
+    words.textContent = wc + (wc === 1 ? ' word' : ' words');
+
+    foot.append(voiceField, pauseField, words);
+    card.append(head, ta, foot);
+    return card;
+  }
+
+  function renderProjectScenes() {
+    if (!el.projectScenes) return;
+    const engine = state.engine;
+    const list = getEngineVoices(engine) || [];
+    stopProjectPreview();
+    if (el.projectTitle && document.activeElement !== el.projectTitle) el.projectTitle.value = project.title;
+    const frag = document.createDocumentFragment();
+    project.scenes.forEach((scene, idx) => frag.append(buildSceneCard(scene, idx, list, engine)));
+    el.projectScenes.replaceChildren(frag);
+    updateProjectStats();
+  }
+
+  function focusScene(id, selector) {
+    if (!el.projectScenes) return;
+    const card = el.projectScenes.querySelector('.scene-card[data-id="' + id + '"]');
+    if (!card) return;
+    const target = card.querySelector(selector || '.scene-text');
+    if (target) {
+      try { target.focus(); } catch (e) { /* ignore */ }
+      try { card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function addScene() {
+    if (project.scenes.length >= PROJECT_SCENE_LIMIT) {
+      showToast('Projects can have up to ' + PROJECT_SCENE_LIMIT + ' scenes.');
+      return;
+    }
+    const last = project.scenes[project.scenes.length - 1];
+    const scene = makeScene(last ? { voices: last.voices, pause: last.pause } : null);
+    project.scenes.push(scene);
+    saveProject();
+    renderProjectScenes();
+    focusScene(scene.id, '.scene-text');
+  }
+
+  function duplicateScene(idx) {
+    if (project.scenes.length >= PROJECT_SCENE_LIMIT) {
+      showToast('Projects can have up to ' + PROJECT_SCENE_LIMIT + ' scenes.');
+      return;
+    }
+    const src = project.scenes[idx];
+    if (!src) return;
+    const copy = makeScene({ text: src.text, voices: src.voices, pause: src.pause });
+    project.scenes.splice(idx + 1, 0, copy);
+    saveProject();
+    renderProjectScenes();
+    focusScene(copy.id, '.scene-text');
+  }
+
+  function deleteScene(idx) {
+    if (project.scenes.length <= 1) {
+      const only = project.scenes[0];
+      if (only) { only.text = ''; saveProject(); renderProjectScenes(); focusScene(only.id, '.scene-text'); }
+      return;
+    }
+    project.scenes.splice(idx, 1);
+    saveProject();
+    renderProjectScenes();
+    const neighbour = project.scenes[Math.min(idx, project.scenes.length - 1)];
+    if (neighbour) focusScene(neighbour.id, '.scene-text');
+  }
+
+  function moveScene(idx, dir) {
+    const to = idx + dir;
+    if (to < 0 || to >= project.scenes.length) return;
+    const arr = project.scenes;
+    const tmp = arr[idx];
+    arr[idx] = arr[to];
+    arr[to] = tmp;
+    saveProject();
+    renderProjectScenes();
+    const card = el.projectScenes && el.projectScenes.querySelectorAll('.scene-card')[to];
+    const btn = card && card.querySelector('[data-act="' + (dir < 0 ? 'up' : 'down') + '"]');
+    if (btn && !btn.disabled) btn.focus();
+  }
+
+  function loadExampleProject() {
+    const hasText = project.scenes.some((s) => s.text.trim());
+    if (hasText && !window.confirm('Replace your current project with the example project?')) return;
+    project.title = EXAMPLE_PROJECT.title;
+    project.scenes = EXAMPLE_PROJECT.scenes.map((s) => makeScene(s));
+    if (el.projectTitle) el.projectTitle.value = project.title;
+    saveProject();
+    renderProjectScenes();
+    showToast('Example project loaded \u2014 3 scenes, 3 voices.', 2600);
+  }
+
+  function clearProject() {
+    const hasText = project.scenes.some((s) => s.text.trim()) || !!project.title.trim();
+    if (hasText && !window.confirm('Clear this project? Your script and scenes will be removed.')) return;
+    project.title = '';
+    project.scenes = [makeScene(), makeScene()];
+    if (el.projectTitle) el.projectTitle.value = '';
+    saveProject();
+    renderProjectScenes();
+    showToast('Project cleared.');
+  }
+
+  /* ---------------------------------------------------------------- Scene previews */
+  function stopProjectPreview() {
+    projectPreview.token++;
+    if (projectPreview.ctrl) { try { projectPreview.ctrl.abort(); } catch (e) { /* ignore */ } projectPreview.ctrl = null; }
+    if (projectPreview.audio) {
+      try { projectPreview.audio.pause(); projectPreview.audio.src = ''; } catch (e) { /* ignore */ }
+      projectPreview.audio = null;
+    }
+    if (projectPreview.url) { try { URL.revokeObjectURL(projectPreview.url); } catch (e) { /* ignore */ } projectPreview.url = ''; }
+    if (projectPreview.device) {
+      projectPreview.device = false;
+      try { speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    }
+    projectPreview.utter = null;
+    if (projectPreview.btn) { setScenePreviewBtn(projectPreview.btn, 'idle'); projectPreview.btn = null; }
+    projectPreview.sceneId = '';
+  }
+
+  function speakDeviceScene(text, scene, btn) {
+    if (!('speechSynthesis' in window)) { showToast('Device speech is not available in this browser.'); return; }
+    stopProjectPreview();
+    stopVoicePreview();
+    if (Player.mode === 'audio') audio.pause();
+    updateTransportUI();
+    const token = ++projectPreview.token;
+    const voice = resolveSceneVoice(scene, 'device');
+    projectPreview.sceneId = scene.id;
+    projectPreview.btn = btn;
+    projectPreview.device = true;
+    setScenePreviewBtn(btn, 'playing');
+    try { speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    const u = new SpeechSynthesisUtterance(text);
+    if (voice && voice.raw) { try { u.voice = voice.raw; } catch (e) { /* ignore */ } }
+    u.rate = clamp(state.speed, 0.5, 2);
+    u.pitch = clamp(state.pitch, 0, 2);
+    const done = () => { if (projectPreview.token === token) stopProjectPreview(); };
+    u.onend = done;
+    u.onerror = done;
+    projectPreview.utter = u;
+    try { speechSynthesis.speak(u); } catch (e) { stopProjectPreview(); showToast('Could not play device speech.'); }
+  }
+
+  async function toggleScenePreview(scene, btn) {
+    if (projectPreview.sceneId === scene.id && projectPreview.btn && (projectPreview.audio || projectPreview.device)) {
+      stopProjectPreview();
+      return;
+    }
+    stopProjectPreview();
+    stopVoicePreview();
+    const text = scene.text.trim();
+    if (!text) { showToast('Write something in this scene first.'); return; }
+    const engine = state.engine;
+    if (engine === 'device') { speakDeviceScene(text, scene, btn); return; }
+    if (engine === 'cloud' && !state.server.base) {
+      showAlert('No cloud server is connected yet. Switch to \u201cIn-browser AI\u201d or reconnect the server.');
+      return;
+    }
+    const voice = resolveSceneVoice(scene, engine);
+    if (!voice) {
+      showToast(engine === 'cloud' ? 'Cloud voices haven\u2019t loaded yet \u2014 try again in a second.' : 'No voice available for this scene.');
+      return;
+    }
+    hideAlert();
+    if (Player.mode === 'audio') audio.pause();
+    updateTransportUI();
+    const token = ++projectPreview.token;
+    projectPreview.sceneId = scene.id;
+    projectPreview.btn = btn;
+    const ctrl = new AbortController();
+    projectPreview.ctrl = ctrl;
+    setScenePreviewBtn(btn, 'loading');
+    try {
+      const result = engine === 'cloud'
+        ? await generateCloud(text, voice, state.speed, { signal: ctrl.signal, onProgress: () => {} })
+        : await generateNeural(text, voice, state.speed, { signal: ctrl.signal, onProgress: () => {} });
+      if (token !== projectPreview.token) return;
+      projectPreview.ctrl = null;
+      if (!projectPreview.btn) projectPreview.btn = btn;
+      const url = URL.createObjectURL(result.blob);
+      projectPreview.url = url;
+      const a = new Audio(url);
+      projectPreview.audio = a;
+      setScenePreviewBtn(btn, 'playing');
+      const done = () => { if (projectPreview.token === token) stopProjectPreview(); };
+      a.onended = done;
+      a.onerror = done;
+      a.play().catch(() => {
+        if (token !== projectPreview.token) return;
+        stopProjectPreview();
+        showToast('Tap Preview again to hear this scene.');
+      });
+    } catch (err) {
+      if (token !== projectPreview.token) return;
+      stopProjectPreview();
+      if (err && err.name === 'AbortError') return;
+      showAlert(friendlyError(err, engine));
+    }
+  }
+
+  function bindProjectScenes() {
+    if (!el.projectScenes) return;
+    el.projectScenes.addEventListener('input', (e) => {
+      const ta = e.target && e.target.closest ? e.target.closest('.scene-text') : null;
+      if (!ta) return;
+      const card = ta.closest('.scene-card');
+      const scene = card ? findScene(card.dataset.id) : null;
+      if (!scene) return;
+      scene.text = ta.value;
+      saveProject();
+      // Re-render only the counters while typing so the caret never jumps.
+      const wc = countWords(scene.text);
+      const words = card.querySelector('.scene-words');
+      if (words) words.textContent = wc + (wc === 1 ? ' word' : ' words');
+      updateProjectStats();
+    });
+    el.projectScenes.addEventListener('change', (e) => {
+      const target = e.target;
+      const card = target && target.closest ? target.closest('.scene-card') : null;
+      const scene = card ? findScene(card.dataset.id) : null;
+      if (!scene) return;
+      if (target.classList.contains('scene-voice')) {
+        if (!scene.voices) scene.voices = { cloud: '', neural: '', device: '' };
+        scene.voices[state.engine] = target.value;
+        saveProject();
+      } else if (target.classList.contains('scene-pause')) {
+        const v = parseFloat(target.value);
+        scene.pause = isFinite(v) ? clamp(v, 0, 10) : PROJECT_DEFAULT_PAUSE;
+        saveProject();
+      }
+    });
+    el.projectScenes.addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+      if (!btn) return;
+      const card = btn.closest('.scene-card');
+      if (!card) return;
+      const idx = project.scenes.findIndex((s) => s.id === card.dataset.id);
+      if (idx < 0) return;
+      const scene = project.scenes[idx];
+      const act = btn.dataset.act;
+      if (act === 'up') moveScene(idx, -1);
+      else if (act === 'down') moveScene(idx, 1);
+      else if (act === 'duplicate') duplicateScene(idx);
+      else if (act === 'delete') deleteScene(idx);
+      else if (act === 'preview') toggleScenePreview(scene, btn);
+    });
+  }
+
+  /* ---------------------------------------------------------------- Project generation */
+  function getDecodeCtx() {
+    if (!projectDecodeCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return Promise.reject(new Error('This browser can\u2019t decode audio for project export. Try Chrome, Edge or Firefox.'));
+      try { projectDecodeCtx = new Ctx(); }
+      catch (e) { return Promise.reject(new Error('Audio processing is blocked in this browser. Try Chrome, Edge or Firefox.')); }
+    }
+    if (projectDecodeCtx.state === 'suspended' && typeof projectDecodeCtx.resume === 'function') {
+      try { projectDecodeCtx.resume(); } catch (e) { /* ignore */ }
+    }
+    return Promise.resolve(projectDecodeCtx);
+  }
+
+  function decodeAudioBlob(ctx, blob) {
+    return blob.arrayBuffer().then((data) => new Promise((resolve, reject) => {
+      let settled = false;
+      const ok = (buf) => { if (!settled) { settled = true; resolve(buf); } };
+      const bad = (err) => { if (!settled) { settled = true; reject(err || new Error('Could not decode audio.')); } };
+      try {
+        const p = ctx.decodeAudioData(data, ok, bad);
+        if (p && typeof p.then === 'function') p.then(ok, bad);
+      } catch (e) { bad(e); }
+    }));
+  }
+
+  function mixToMono(buf) {
+    const channels = Math.max(1, buf.numberOfChannels || 1);
+    const len = buf.length || 0;
+    const out = new Float32Array(len);
+    if (channels === 1) {
+      try { buf.copyFromChannel(out, 0); } catch (e) { out.set(buf.getChannelData(0).subarray(0, len)); }
+      return out;
+    }
+    for (let c = 0; c < channels; c++) {
+      const data = buf.getChannelData(c);
+      for (let i = 0; i < len; i++) out[i] += data[i];
+    }
+    for (let i = 0; i < len; i++) out[i] /= channels;
+    return out;
+  }
+
+  function normalizeSamples(samples, target) {
+    let peak = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const a = Math.abs(samples[i]);
+      if (a > peak) peak = a;
+    }
+    if (peak < 1e-4) return;
+    const gain = (target || 0.9) / peak;
+    if (Math.abs(gain - 1) < 0.01) return;
+    for (let i = 0; i < samples.length; i++) samples[i] *= gain;
+  }
+
+  async function runProjectGeneration() {
+    hideAlert();
+    if (window.UlrionAuth && !window.UlrionAuth.isSignedIn()) {
+      showAlert('Sign in to generate a project, save favourites, and sync your history across devices.');
+      window.UlrionAuth.openSignIn('signup');
+      return;
+    }
+    const engine = state.engine;
+    if (engine === 'device') {
+      showAlert('Creator projects can\u2019t record device voices. Switch to \u201cCloud server\u201d or \u201cIn-browser AI\u201d to export a stitched WAV \u2014 or preview scenes one by one.');
+      return;
+    }
+    if (engine === 'cloud' && !state.server.base) {
+      showAlert('No cloud server is connected yet. Switch to \u201cIn-browser AI\u201d or reconnect the server.');
+      return;
+    }
+    if (engine === 'neural' && !window.WebAssembly) {
+      showAlert('This browser can\u2019t run the in-browser AI engine. Switch to \u201cCloud server\u201d instead.');
+      return;
+    }
+    const scenes = project.scenes.filter((s) => s.text.trim());
+    if (!scenes.length) {
+      showAlert('Write at least one scene first \u2014 then press Generate project.');
+      const first = el.projectScenes && el.projectScenes.querySelector('.scene-text');
+      if (first) first.focus();
+      return;
+    }
+    if (scenes.some((s) => s.text.trim().length > MAX_CHARS)) {
+      showAlert('A scene is over the ' + MAX_CHARS.toLocaleString('en-US') + ' character limit. Shorten it and try again.');
+      return;
+    }
+    if (engine === 'cloud' && !state.voices.cloud.length) {
+      await loadCloudVoices();
+      if (!state.voices.cloud.length) {
+        showAlert('Cloud voices haven\u2019t loaded yet. Check your connection and try again, or switch to \u201cIn-browser AI\u201d.');
+        return;
+      }
+    }
+    const sceneVoices = scenes.map((s) => resolveSceneVoice(s, engine));
+    if (sceneVoices.some((v) => !v)) {
+      showAlert('No voice is available for one of the scenes. Pick a voice for each scene and try again.');
+      return;
+    }
+
+    stopDeviceSpeech();
+    stopVoicePreview();
+    stopProjectPreview();
+    if (Player.mode === 'audio') audio.pause();
+    updateTransportUI();
+
+    let ctx;
+    try { ctx = await getDecodeCtx(); }
+    catch (err) { showAlert(err && err.message ? err.message : 'Audio processing is not available in this browser.'); return; }
+
+    const controller = new AbortController();
+    state.abort = controller;
+    const signal = controller.signal;
+    setBusy(true, 'Preparing project\u2026', 1);
+
+    try {
+      const parts = [];
+      const sampleRate = ctx.sampleRate || 48000;
+      let totalSamples = 0;
+      for (let i = 0; i < scenes.length; i++) {
+        if (signal.aborted) throw abortError();
+        const scene = scenes[i];
+        const voice = sceneVoices[i];
+        const text = scene.text.trim();
+        const label = 'Scene ' + (i + 1) + ' of ' + scenes.length + ' \u00b7 ' + voice.name;
+        const base = (i / scenes.length) * 92;
+        const span = 92 / scenes.length;
+        const onProgress = (subLabel, pct) => {
+          if (signal.aborted) return;
+          const sub = typeof pct === 'number' ? clamp(pct / 100, 0, 1) : 0;
+          setBusy(true, label, Math.min(95, base + sub * span));
+        };
+        setBusy(true, label, base + 1);
+        const result = engine === 'cloud'
+          ? await generateCloud(text, voice, state.speed, { signal, onProgress })
+          : await generateNeural(text, voice, state.speed, { signal, onProgress });
+        if (signal.aborted) throw abortError();
+        setBusy(true, 'Decoding scene ' + (i + 1) + ' of ' + scenes.length + '\u2026', Math.min(95, base + span * 0.94));
+        let buffer;
+        try { buffer = await decodeAudioBlob(ctx, result.blob); }
+        catch (e) { throw new Error('Could not decode the audio for scene ' + (i + 1) + '. Try generating it again.'); }
+        if (signal.aborted) throw abortError();
+        const mono = mixToMono(buffer);
+        normalizeSamples(mono, 0.9);
+        parts.push(mono);
+        totalSamples += mono.length;
+        if (i < scenes.length - 1) {
+          const pause = clamp(Number(scene.pause) || 0, 0, 10);
+          if (pause > 0) {
+            const silence = new Float32Array(Math.round(pause * sampleRate));
+            parts.push(silence);
+            totalSamples += silence.length;
+          }
+        }
+      }
+      if (signal.aborted) throw abortError();
+      setBusy(true, 'Stitching scenes into one WAV file\u2026', 97);
+      await sleep(0);
+      const merged = new Float32Array(totalSamples);
+      let offset = 0;
+      parts.forEach((p) => { merged.set(p, offset); offset += p.length; });
+      const blob = encodeWav(merged, sampleRate, 1);
+      const duration = totalSamples / sampleRate;
+      if (signal.aborted) throw abortError();
+
+      const sceneCount = scenes.length;
+      const title = (project.title || '').trim() || 'Untitled project';
+      const item = {
+        id: uid(),
+        engine,
+        voice: {
+          id: 'project', name: title,
+          language_name: sceneCount + (sceneCount === 1 ? ' scene' : ' scenes'),
+          language: 'multi', flag: '', gender: 'multi', kind: 'project',
+        },
+        text: scenes.map((s) => s.text.trim()).join(' '),
+        projectTitle: title,
+        sceneCount,
+        speed: state.speed,
+        pitch: state.pitch,
+        blob,
+        url: '',
+        duration,
+        estimated: false,
+        createdAt: Date.now(),
+      };
+      state.abort = null;
+      setBusy(false);
+      addToHistory(item);
+      await loadIntoPlayer(item);
+      playAudio();
+      showToast('Project ready \u2014 ' + sceneCount + (sceneCount === 1 ? ' scene' : ' scenes') + ' stitched into WAV (' + fmtTime(duration) + ').', 3800);
+    } catch (err) {
+      if ((err && err.name === 'AbortError') || signal.aborted) return;
+      showAlert(friendlyError(err, engine));
+    } finally {
+      if (state.abort === controller) { state.abort = null; setBusy(false); }
+    }
+  }
+
+  function onGenerateProject() {
+    if (state.busy) return;
+    return runProjectGeneration();
+  }
+
   /* ---------------------------------------------------------------- Generate / cancel */
 
   async function onGenerate() {
     if (state.busy) return;
+    if (state.studioMode === 'project') return onGenerateProject();
     hideAlert();
     if (window.UlrionAuth && !window.UlrionAuth.isSignedIn()) {
       showAlert('Sign in to generate speech, save favourites, and sync your history across devices.');
@@ -1247,6 +2090,8 @@
     }
 
     // Stop anything that is currently playing.
+    stopVoicePreview();
+    stopProjectPreview();
     stopDeviceSpeech();
     if (Player.mode === 'audio') audio.pause();
     updateTransportUI();
@@ -1453,11 +2298,22 @@
     if (!item) return;
     const v = item.voice || {};
     el.playerAvatar.style.opacity = '1';
-    setAvatar(el.playerAvatar, v.id || v.name, v.name);
-    el.playerVoice.textContent = v.name || 'Voice';
-    const parts = [v.language_name || 'Voice', fmtTime(Player.duration || item.duration || 0), ENGINE_LABEL[item.engine] || ''];
-    if (item.engine === 'device') parts[1] = '~' + fmtTime(item.duration || Player.duration || 0);
-    el.playerMeta.textContent = parts.filter(Boolean).join(' · ');
+    if (item.projectTitle) {
+      setAvatar(el.playerAvatar, item.projectTitle, 'Project');
+      el.playerVoice.textContent = item.projectTitle;
+      const parts = [
+        item.sceneCount ? item.sceneCount + (item.sceneCount === 1 ? ' scene' : ' scenes') : 'Multi-voice',
+        fmtTime(Player.duration || item.duration || 0),
+        'Creator project',
+      ];
+      el.playerMeta.textContent = parts.filter(Boolean).join(' · ');
+    } else {
+      setAvatar(el.playerAvatar, v.id || v.name, v.name);
+      el.playerVoice.textContent = v.name || 'Voice';
+      const parts = [v.language_name || 'Voice', fmtTime(Player.duration || item.duration || 0), ENGINE_LABEL[item.engine] || ''];
+      if (item.engine === 'device') parts[1] = '~' + fmtTime(item.duration || Player.duration || 0);
+      el.playerMeta.textContent = parts.filter(Boolean).join(' · ');
+    }
     syncFavButtons();
   }
 
@@ -1496,6 +2352,7 @@
   }
 
   async function loadIntoPlayer(item) {
+    stopProjectPreview();
     stopDeviceSpeech();
     if (Player.mode === 'audio') audio.pause();
     hideAlert();
@@ -1701,13 +2558,13 @@
     if (!item.url) item.url = URL.createObjectURL(item.blob);
     const d = new Date(item.createdAt || Date.now());
     const pad = (n) => String(n).padStart(2, '0');
-    const slug = (item.text || 'speech').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').slice(0, 4).join('-') || 'speech';
+    const slug = (item.projectTitle || item.text || 'speech').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').slice(0, 4).join('-') || 'speech';
     const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
     const isMp3 = /mpeg|mp3/i.test((item.blob && item.blob.type) || '');
     const ext = isMp3 ? 'mp3' : 'wav';
     const a = document.createElement('a');
     a.href = item.url;
-    a.download = `ulrion-${slug}-${stamp}.${ext}`;
+    a.download = `${item.projectTitle ? 'ulrion-project' : 'ulrion'}-${slug}-${stamp}.${ext}`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1737,7 +2594,11 @@
       meta.className = 'ri-meta';
       const durText = (item.engine === 'device' ? '~' : '') + fmtTime(item.duration || 0);
       const synced = (!item.blob && item.remote) ? ' · synced' : '';
-      meta.textContent = ((item.voice && item.voice.name) || 'Voice') + ' \u00b7 ' + (ENGINE_LABEL[item.engine] || item.engine) + ' \u00b7 ' + durText + synced;
+      if (item.projectTitle) {
+        meta.textContent = item.projectTitle + ' \u00b7 ' + (item.sceneCount || 1) + ((item.sceneCount || 1) === 1 ? ' scene' : ' scenes') + ' \u00b7 Creator project \u00b7 ' + durText + synced;
+      } else {
+        meta.textContent = ((item.voice && item.voice.name) || 'Voice') + ' \u00b7 ' + (ENGINE_LABEL[item.engine] || item.engine) + ' \u00b7 ' + durText + synced;
+      }
       textWrap.append(snippet, meta);
 
       const actions = document.createElement('div');
@@ -1771,6 +2632,8 @@
   async function activateItem(item) {
     const isCurrent = !!(Player.item && Player.item.id === item.id);
     if (isCurrent && item.blob) { togglePlayback(); return; }
+    stopVoicePreview();
+    stopProjectPreview();
     hideAlert();
 
     // Remote history (synced from another device) has no local audio blob.
@@ -2087,6 +2950,7 @@
   function bindAccountSync() {
     const favBtn = document.getElementById('btn-fav-player');
     if (favBtn) favBtn.addEventListener('click', async () => {
+      if (Player.item && Player.item.projectTitle) return;
       const v = Player.item && Player.item.voice;
       if (!v || !v.id) { showToast('Generate or select a voice first.'); return; }
       await toggleFavVoice(v.id, favBtn);
@@ -2151,6 +3015,25 @@
 
   function bindEvents() {
     bindAccountSync();
+    bindProjectScenes();
+    if (el.modeTabs) {
+      $$('.studio-tab', el.modeTabs).forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const mode = tab.dataset.mode === 'project' ? 'project' : 'quick';
+          if (state.studioMode !== mode) setStudioMode(mode);
+        });
+      });
+    }
+    if (el.projectTitle) {
+      el.projectTitle.addEventListener('input', () => {
+        project.title = el.projectTitle.value.slice(0, 80);
+        saveProject();
+      });
+    }
+    if (el.btnAddScene) el.btnAddScene.addEventListener('click', addScene);
+    if (el.btnProjectExample) el.btnProjectExample.addEventListener('click', loadExampleProject);
+    if (el.btnProjectClear) el.btnProjectClear.addEventListener('click', clearProject);
+
     el.textarea.addEventListener('input', () => { updateCounter(); saveDraft(); });
 
     el.btnSample.addEventListener('click', () => {
@@ -2182,6 +3065,7 @@
       state.speed = Math.round(parseFloat(el.speed.value) * 100) / 100;
       syncSpeedUI();
       store.set('vocalis.speed', String(state.speed));
+      updatePresetActive();
     });
     el.pitch.addEventListener('input', () => {
       state.pitch = Math.round(parseFloat(el.pitch.value) * 10) / 10;
@@ -2230,6 +3114,7 @@
     updateCounter();
     syncSpeedUI();
     syncPitchUI();
+    loadProject();
 
     refreshDeviceVoices();
     if ('speechSynthesis' in window) {
@@ -2253,6 +3138,8 @@
     updateHint();
     updateEngineUI();
     updateTransportUI();
+    renderPresets();
+    setStudioMode(store.get('vocalis.mode', 'quick'), { silent: true });
 
     if (!state.server.base) {
       setServerStatus('unconfigured');

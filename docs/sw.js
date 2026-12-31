@@ -1,5 +1,5 @@
 /* Ulrion Voice service worker — app-shell offline cache + installable PWA. */
-const CACHE_VERSION = 'ulrion-voice-v20261227f';
+const CACHE_VERSION = 'ulrion-voice-v20261227g';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -7,11 +7,11 @@ const CORE_ASSETS = [
   './features.html',
   './faq.html',
   './manifest.webmanifest',
-  './assets/styles.css?v=20261227f',
-  './assets/config.js?v=20261227f',
-  './assets/app.js?v=20261227f',
-  './assets/auth.js?v=20261227f',
-  './assets/pwa.js?v=20261227f',
+  './assets/styles.css?v=20261227g',
+  './assets/config.js?v=20261227g',
+  './assets/app.js?v=20261227g',
+  './assets/auth.js?v=20261227g',
+  './assets/pwa.js?v=20261227g',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-512.png',
